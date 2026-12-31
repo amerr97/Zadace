@@ -1,0 +1,87 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@theme {
+  --font-sans: "Calibri", "Segoe UI", Arial, sans-serif;
+  --font-mono: "Consolas", "Courier New", monospace;
+  --font-serif: "Cambria", "Times New Roman", Georgia, serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html, body {
+  font-family: "Calibri", "Segoe UI", Arial, sans-serif;
+  background-color: #e6e6e6;
+  color: #000000;
+  font-size: 13px;
+}
+
+/* Plain spreadsheet overrides: flat sharp corners, no shadows, thin Excel cell grids */
+.excel-shell * {
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+.excel-shell .rounded,
+.excel-shell .rounded-sm,
+.excel-shell .rounded-md,
+.excel-shell .rounded-lg {
+  border-radius: 0 !important;
+}
+
+.excel-shell table {
+  border-collapse: collapse;
+}
+
+.math-formula {
+  font-family: var(--font-serif);
+}
+
+.num-tab {
+  font-family: "Consolas", "Courier New", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Narrow, textbook-compact KaTeX matrix columns */
+.katex .arraycolsep {
+  width: 0.25em !important;
+}
+
+.katex .mtable td {
+  padding-top: 0.08em !important;
+  padding-bottom: 0.08em !important;
+}
+
+/* Scrollbar styling */
+.scroll-clean::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
+}
+
+.scroll-clean::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-top: 1px solid #d0d0d0;
+}
+
+.scroll-clean::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border: 1px solid #a0a0a0;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+  }
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .scroll-clean {
+    overflow: visible !important;
+  }
+}

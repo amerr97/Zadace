@@ -1,0 +1,3017 @@
+EXPORT Qx1, Dd1, Vv1, ss0, KoorIzr;
+EXPORT Pp1, Ww1, RezF, RezW, RezR;
+EXPORT ZadS0, ZadF, ZadOm, gImena, gTipJ;
+EXPORT gMatD, gAktD, gOrij0, gTipDat1D, gFiks1D;
+EXPORT gVceAkt, gVceP, gVceAkt2D, gVceP2D, gTipDat2D;
+EXPORT gFiks2D, gMatG2D, gTipMrez2D, gTipJDet;
+EXPORT gVceQX, gVceDd, gVceVV, gVceObs, gVceRaz;
+EXPORT gVceGrp, gVceEl, gGrNaz, gGrKod, gVcePnext;
+EXPORT gIzbParovi;
+
+PostaviStepen()
+BEGIN
+  HAngle := 1;
+  IF ROUND(ATAN(1), 0) <> 45 THEN AAngle := 2; END;
+END;
+
+NormalizujRad(u_rad)
+BEGIN
+  LOCAL pi2;
+  pi2 := 2 * PI;
+  WHILE u_rad > PI DO u_rad := u_rad - pi2; END;
+  WHILE u_rad < -PI DO u_rad := u_rad + pi2; END;
+  RETURN u_rad;
+END;
+
+DirekcioniRad(y1, x1, y2, x2)
+BEGIN
+  LOCAL dy, dx, ang_deg;
+  PostaviStepen();
+  dy := y2 - y1; dx := x2 - x1;
+  IF dx == 0 THEN
+    IF dy > 0 THEN ang_deg := 90; ELSE
+      IF dy < 0 THEN ang_deg := 270; ELSE ang_deg := 0; END;
+    END;
+  ELSE
+    IF dx > 0 AND dy >= 0 THEN ang_deg := ATAN(dy / dx); ELSE
+      IF dx < 0 THEN ang_deg := ATAN(dy / dx) + 180; ELSE
+        ang_deg := ATAN(dy / dx) + 360;
+      END;
+    END;
+  END;
+  RETURN ang_deg * PI / 180;
+END;
+
+DegUDMS(deg_val)
+BEGIN
+  LOCAL znk, v_abs, d_st, ost, m_min, s_sek;
+  znk := "";
+  IF deg_val < 0 THEN znk := "-"; v_abs := -deg_val; ELSE v_abs := deg_val; END;
+  d_st := IP(v_abs); ost := (v_abs - d_st) * 60;
+  m_min := IP(ost); s_sek := ROUND((ost - m_min) * 60, 1);
+  IF s_sek >= 60 THEN s_sek := s_sek - 60; m_min := m_min + 1; END;
+  IF m_min >= 60 THEN m_min := m_min - 60; d_st := d_st + 1; END;
+  RETURN znk + d_st + CHAR(176) + m_min + "'" + s_sek + "''";
+END;
+
+PtIndeks(ozn, naziviPt)
+BEGIN
+  LOCAL k, n, cilj;
+  n := SIZE(naziviPt); cilj := UPPER(STRING(ozn));
+  FOR k FROM 1 TO n DO
+    IF UPPER(STRING(naziviPt(k))) == cilj THEN RETURN k; END;
+  END;
+  RETURN 0;
+END;
+
+ParsirajListu(unosVar)
+BEGIN
+  LOCAL tmp_m, n_el, rez, idx_el;
+  IF TYPE(unosVar) == 6 THEN RETURN unosVar; END;
+  IF TYPE(unosVar) == 3 OR TYPE(unosVar) == 4 THEN
+    tmp_m := REDIM(unosVar, 1); n_el := SIZE(tmp_m); rez := {};
+    FOR idx_el FROM 1 TO n_el(2) DO rez := CONCAT(rez, {tmp_m(1, idx_el)}); END;
+    RETURN rez;
+  END;
+  RETURN {unosVar};
+END;
+
+RacunajPpmTezinu(a_mm, b_ppm, duz_m)
+BEGIN
+  LOCAL var_t, dev_y;
+  var_t := (a_mm * 10^(-3))^2 + (b_ppm * 10^(-6) * duz_m)^2;
+  IF var_t <= 0 THEN RETURN 1 / (0.005^2); END;
+  dev_y := SQRT(var_t);
+  RETURN (1 / dev_y)^2;
+END;
+
+ProsiriKoloneMat(matX, br_red, nova_kol, def_val)
+BEGIN
+  LOCAL sz, nova, r, c, k_lim;
+  IF br_red < 1 THEN RETURN matX; END;
+  sz := SIZE(matX);
+  IF sz(1) == br_red AND sz(2) >= nova_kol THEN RETURN matX; END;
+  nova := MAKEMAT(0, br_red, nova_kol);
+  k_lim := sz(2); IF k_lim > nova_kol THEN k_lim := nova_kol; END;
+  FOR r FROM 1 TO br_red DO
+    IF r <= sz(1) THEN
+      FOR c FROM 1 TO k_lim DO nova(r, c) := matX(r, c); END;
+    END;
+    FOR c FROM k_lim + 1 TO nova_kol DO nova(r, c) := def_val; END;
+  END;
+  RETURN nova;
+END;
+
+DodajIzbPar(pt1, pt2)
+BEGIN
+  LOCAL a_p, b_p, k, n_p, pr, postoji;
+  IF pt1 == pt2 OR pt1 < 1 OR pt2 < 1 THEN RETURN 0; END;
+  IF pt1 < pt2 THEN a_p := pt1; b_p := pt2; ELSE a_p := pt2; b_p := pt1; END;
+  IF TYPE(gIzbParovi) <> 6 THEN gIzbParovi := {}; END;
+  n_p := SIZE(gIzbParovi); postoji := 0;
+  FOR k FROM 1 TO n_p DO
+    pr := gIzbParovi(k);
+    IF pr(1) == a_p AND pr(2) == b_p THEN postoji := 1; END;
+  END;
+  IF postoji == 0 THEN
+    gIzbParovi := CONCAT(gIzbParovi, {{a_p, b_p}});
+  END;
+  RETURN 1;
+END;
+
+CrtajTrakuDugmadi(imaNazad)
+BEGIN
+  RECT_P(0, 212, 319, 239, #222222, #222222);
+  IF imaNazad == 1 THEN
+    RECT_P(2, 214, 78, 237, #FFFFFF, #445566); TEXTOUT_P("< NAZAD", 12, 220, 2, #FFFFFF);
+  ELSE
+    RECT_P(2, 214, 78, 237, #666666, #333333); TEXTOUT_P("< NAZAD", 12, 220, 2, #888888);
+  END;
+  RECT_P(82, 214, 158, 237, #FFFFFF, #2B6CB0); TEXTOUT_P("IZMIJENI", 92, 220, 2, #FFFFFF);
+  RECT_P(162, 214, 238, 237, #FFFFFF, #2F855A); TEXTOUT_P("NAPRIJED >", 168, 220, 2, #FFFFFF);
+  RECT_P(242, 214, 317, 237, #FFFFFF, #744210); TEXTOUT_P("MENI", 264, 220, 2, #FFFFFF);
+END;
+
+CekajTouchAkciju()
+BEGIN
+  LOCAL ev, mx, my, tip;
+  WHILE GETKEY <> -1 DO END;
+  WHILE 1 DO
+    ev := WAIT(-1);
+    IF TYPE(ev) == 6 THEN
+      tip := ev(1);
+      IF tip == 0 OR tip == 3 THEN
+        mx := ev(2); my := ev(3);
+        IF my >= 212 THEN
+          IF mx < 80 THEN RETURN 1; END;
+          IF mx >= 80 AND mx < 160 THEN RETURN 2; END;
+          IF mx >= 160 AND mx < 240 THEN RETURN 3; END;
+          IF mx >= 240 THEN RETURN 4; END;
+        END;
+      END;
+    ELSE
+      IF ev == 7 THEN RETURN 1; END;
+      IF ev == 8 THEN RETURN 3; END;
+      IF ev == 30 THEN RETURN 2; END;
+      IF ev == 4 THEN RETURN 4; END;
+    END;
+  END;
+END;
+
+GrafickiPregledUnosa(br_pt, br_d, br_p, br_u, naziviPt, matYX, matD, matP, matU)
+BEGIN
+  LOCAL listaTxt, listaTip, k, p_val, dev_s;
+  LOCAL tot, top_idx, max_vis, r_idx, y_pos, tip_r;
+  LOCAL ev, mx, my, t_ev, gr_id;
+  listaTxt := {"KOORDINATE TACAKA [Y, X]"}; listaTip := {1};
+  FOR k FROM 1 TO br_pt DO
+    listaTxt := CONCAT(listaTxt, {naziviPt(k) + ": Y=" + ROUND(matYX(k, 1), 4) + " X=" + ROUND(matYX(k, 2), 4)});
+    listaTip := CONCAT(listaTip, {2});
+  END;
+  IF br_d > 0 THEN
+    listaTxt := CONCAT(listaTxt, {"MJERENE DUZINE (m)"}); listaTip := CONCAT(listaTip, {1});
+    FOR k FROM 1 TO br_d DO
+      p_val := matD(k, 4); gr_id := IP(matD(k, 8)); IF gr_id < 1 THEN gr_id := 1; END;
+      IF p_val > 0 THEN dev_s := 1 / SQRT(p_val); ELSE dev_s := 0; END;
+      listaTxt := CONCAT(listaTxt, {"G" + gr_id + " " + naziviPt(IP(matD(k, 1))) + "->" + naziviPt(IP(matD(k, 2))) + ": " + ROUND(matD(k, 3), 4) + "m (s=" + ROUND(dev_s, 4) + ")"});
+      listaTip := CONCAT(listaTip, {3});
+    END;
+  END;
+  IF br_p > 0 THEN
+    listaTxt := CONCAT(listaTxt, {"MJERENI PRAVCI"}); listaTip := CONCAT(listaTip, {1});
+    FOR k FROM 1 TO br_p DO
+      gr_id := IP(matP(k, 5)); IF gr_id < 1 THEN gr_id := 1; END;
+      listaTxt := CONCAT(listaTxt, {"G" + gr_id + " " + naziviPt(IP(matP(k, 1))) + "->" + naziviPt(IP(matP(k, 2))) + ": " + DegUDMS(matP(k, 3)) + " (s=" + matP(k, 4) + "'')"});
+      listaTip := CONCAT(listaTip, {4});
+    END;
+  END;
+  IF br_u > 0 THEN
+    listaTxt := CONCAT(listaTxt, {"MJERENI UGLOVI [St(L-D)]"}); listaTip := CONCAT(listaTip, {1});
+    FOR k FROM 1 TO br_u DO
+      gr_id := IP(matU(k, 6)); IF gr_id < 1 THEN gr_id := 1; END;
+      listaTxt := CONCAT(listaTxt, {"G" + gr_id + " " + naziviPt(IP(matU(k, 2))) + "(" + naziviPt(IP(matU(k, 1))) + "-" + naziviPt(IP(matU(k, 3))) + "): " + DegUDMS(matU(k, 4)) + " (s=" + matU(k, 5) + "'')"});
+      listaTip := CONCAT(listaTip, {5});
+    END;
+  END;
+  tot := SIZE(listaTxt); top_idx := 1; max_vis := 9;
+  WHILE GETKEY <> -1 DO END;
+  WHILE 1 DO
+    RECT_P(0, 0, 319, 211, #FFFFFF, #FFFFFF);
+    RECT_P(0, 0, 319, 30, #1A202C, #1A202C);
+    TEXTOUT_P("KONTROLA UNOSA (" + top_idx + "/" + tot + ")", 8, 8, 2, #FFFFFF);
+    FOR k FROM 0 TO max_vis - 1 DO
+      r_idx := top_idx + k;
+      IF r_idx <= tot THEN
+        y_pos := 34 + k * 19; tip_r := listaTip(r_idx);
+        IF tip_r == 1 THEN
+          RECT_P(4, y_pos, 315, y_pos + 17, #E2E8F0, #E2E8F0);
+          TEXTOUT_P(listaTxt(r_idx), 8, y_pos + 3, 1, #1A365D);
+        ELSE
+          IF tip_r == 2 THEN TEXTOUT_P(listaTxt(r_idx), 10, y_pos + 3, 1, #000000); END;
+          IF tip_r == 3 THEN TEXTOUT_P(listaTxt(r_idx), 10, y_pos + 3, 1, #22543D); END;
+          IF tip_r == 4 THEN TEXTOUT_P(listaTxt(r_idx), 10, y_pos + 3, 1, #553C9A); END;
+          IF tip_r == 5 THEN TEXTOUT_P(listaTxt(r_idx), 10, y_pos + 3, 1, #9C4221); END;
+        END;
+      END;
+    END;
+    RECT_P(0, 212, 319, 239, #222222, #222222);
+    RECT_P(2, 214, 78, 237, #FFFFFF, #4A5568); TEXTOUT_P("GORE ^", 16, 220, 2, #FFFFFF);
+    RECT_P(82, 214, 158, 237, #FFFFFF, #4A5568); TEXTOUT_P("DOLE v", 96, 220, 2, #FFFFFF);
+    RECT_P(162, 214, 317, 237, #FFFFFF, #744210); TEXTOUT_P("NAZAD NA MENI", 190, 220, 2, #FFFFFF);
+    ev := WAIT(-1);
+    IF TYPE(ev) == 6 THEN
+      t_ev := ev(1);
+      IF t_ev == 0 OR t_ev == 3 THEN
+        mx := ev(2); my := ev(3);
+        IF my >= 212 THEN
+          IF mx < 80 AND top_idx > 1 THEN top_idx := top_idx - 1; END;
+          IF mx >= 80 AND mx < 160 AND (top_idx + max_vis - 1 < tot) THEN top_idx := top_idx + 1; END;
+          IF mx >= 160 THEN RETURN 0; END;
+        END;
+      END;
+    ELSE
+      IF ev == 2 AND top_idx > 1 THEN top_idx := top_idx - 1; END;
+      IF ev == 12 AND (top_idx + max_vis - 1 < tot) THEN top_idx := top_idx + 1; END;
+      IF ev == 4 OR ev == 30 THEN RETURN 0; END;
+    END;
+  END;
+END;
+
+TabelaBaarda(a0, b0)
+BEGIN
+  IF ABS(b0 - 0.10) < 0.001 THEN
+    IF ABS(a0 - 0.05) < 0.001 THEN RETURN 3.24; END;
+    IF ABS(a0 - 0.01) < 0.001 THEN RETURN 3.86; END;
+    IF ABS(a0 - 0.001) < 0.0001 THEN RETURN 4.57; END;
+  END;
+  IF ABS(b0 - 0.20) < 0.001 THEN
+    IF ABS(a0 - 0.05) < 0.001 THEN RETURN 2.80; END;
+    IF ABS(a0 - 0.01) < 0.001 THEN RETURN 3.42; END;
+    IF ABS(a0 - 0.001) < 0.0001 THEN RETURN 4.13; END;
+  END;
+  IF ABS(b0 - 0.30) < 0.001 THEN
+    IF ABS(a0 - 0.05) < 0.001 THEN RETURN 2.48; END;
+    IF ABS(a0 - 0.01) < 0.001 THEN RETURN 3.10; END;
+    IF ABS(a0 - 0.001) < 0.0001 THEN RETURN 3.81; END;
+  END;
+  RETURN NORMALD_ICDF(0, 1, 1 - a0 / 2) + NORMALD_ICDF(0, 1, 1 - b0);
+END;
+
+GlobalniLokalniTest(MatA, MatP, QX, VV, S0, ff7, imenaObs, tipJed)
+BEGIN
+  LOCAL red, alfa, alfa_b, beta_b, ok, AQAT, i;
+  LOCAL p_i, qvv_i, r_i, sum_r, w_i, tau_i;
+  LOCAL sig_i, s0i2, nabla, alfa_L, Omega, chi_l;
+  LOCAL chi_h, f_kr, w_kr, tau_kr, modTest, top_i;
+  LOCAL sel_i, max_vis, k, r_idx, y_pos, bg_c;
+  LOCAL tx_c, v_str, pad, ev, t_ev, mx;
+  LOCAL my, g_stat, v_list, r_list, s02_list, w_list;
+  LOCAL tau_list, nab_list, izb_pot, dg_val, gg_val;
+
+  red := SIZE(VV); red := red(1);
+  IF ff7 <= 0 THEN MSGBOX("Nema prekobrojnih mjerenja (f=" + ff7 + ")."); RETURN 0; END;
+  alfa := 0.01; alfa_b := 0.01; beta_b := 0.20;
+  ok := INPUT({alfa, alfa_b, beta_b}, "Nivo znacajnosti",
+              {"Alfa (Global/Pope):", "Alfa0 (Baarda):", "Beta0 (Baarda):"}, {"0.01", "0.01", "0.20"});
+  IF ok == 0 THEN RETURN 0; END;
+  IF alfa <= 0 OR alfa >= 1 THEN alfa := 0.01; END;
+  IF alfa_b <= 0 OR alfa_b >= 1 THEN alfa_b := 0.01; END;
+  IF beta_b <= 0 OR beta_b >= 1 THEN beta_b := 0.20; END;
+
+  Omega := ff7 * S0^2;
+  chi_l := CHISQUARE_ICDF(ff7, alfa / 2);
+  chi_h := CHISQUARE_ICDF(ff7, 1 - alfa / 2);
+  dg_val := Omega / chi_h; gg_val := Omega / chi_l;
+  alfa_L := alfa / red;
+  IF ff7 > 1 THEN
+    f_kr := FISHER_ICDF(1, ff7 - 1, 1 - alfa_L);
+    tau_kr := SQRT(ff7 * f_kr / ((ff7 - 1) + f_kr));
+  ELSE
+    f_kr := 999999; tau_kr := 1;
+  END;
+  w_kr := TabelaBaarda(alfa_b, beta_b);
+
+  AQAT := MatA * QX * TRN(MatA); sum_r := 0;
+  v_list := {}; r_list := {}; s02_list := {}; w_list := {}; tau_list := {}; nab_list := {};
+  FOR i FROM 1 TO red DO
+    p_i := MatP(i, i); sig_i := 1 / SQRT(p_i);
+    qvv_i := (1 / p_i) - AQAT(i, i);
+    IF qvv_i < 1E-12 THEN qvv_i := 1E-12; END;
+    r_i := p_i * qvv_i; sum_r := sum_r + r_i;
+    w_i := ABS(VV(i, 1)) / (sig_i * SQRT(r_i));
+    s0i2 := w_i^2;
+    IF S0 > 1E-12 THEN tau_i := ABS(VV(i, 1)) / (S0 * SQRT(qvv_i)); ELSE tau_i := 0; END;
+    nabla := w_kr * sig_i / SQRT(r_i);
+    v_list := CONCAT(v_list, {VV(i, 1)}); r_list := CONCAT(r_list, {r_i});
+    s02_list := CONCAT(s02_list, {s0i2}); w_list := CONCAT(w_list, {w_i});
+    tau_list := CONCAT(tau_list, {tau_i}); nab_list := CONCAT(nab_list, {nabla});
+  END;
+  RezF := s02_list; RezW := w_list; RezR := r_list;
+  IF Omega >= chi_l AND Omega <= chi_h THEN g_stat := "PROLAZI"; ELSE g_stat := "PADA!"; END;
+
+  modTest := 1; top_i := 1; sel_i := 1; max_vis := 7;
+  WHILE GETKEY <> -1 DO END;
+  WHILE 1 DO
+    RECT_P(0, 0, 319, 211, #FFFFFF, #FFFFFF);
+    IF Omega >= chi_l AND Omega <= chi_h THEN
+      RECT_P(0, 0, 319, 34, #22543D, #22543D);
+    ELSE
+      RECT_P(0, 0, 319, 34, #9B2C2C, #9B2C2C);
+    END;
+    TEXTOUT_P("GLOB: Om=" + ROUND(Omega, 2) + " [" + ROUND(chi_l, 2) + ".." + ROUND(chi_h, 2) + "] " + g_stat, 4, 4, 1, #FFFFFF);
+    TEXTOUT_P("s0=" + ROUND(S0, 3) + " DG=" + ROUND(dg_val, 2) + " GG=" + ROUND(gg_val, 2) + " f=" + ff7, 4, 18, 1, #FFFFFF);
+    RECT_P(0, 35, 319, 51, #E2E8F0, #E2E8F0);
+    IF modTest == 1 THEN
+      TEXTOUT_P("POPE (tau_kr=" + ROUND(tau_kr, 3) + ", aL=" + ROUND(alfa_L, 5) + ")", 6, 39, 1, #1A365D);
+    ELSE
+      TEXTOUT_P("BAARDA (wk=" + ROUND(w_kr, 2) + ", wk2=" + ROUND(w_kr^2, 2) + ") [Nabla0]", 6, 39, 1, #1A365D);
+    END;
+    FOR k FROM 0 TO max_vis - 1 DO
+      r_idx := top_i + k;
+      IF r_idx <= red THEN
+        y_pos := 53 + k * 22; pad := 0;
+        IF modTest == 1 AND tau_list(r_idx) > tau_kr THEN pad := 1; END;
+        IF modTest == 2 AND w_list(r_idx) > w_kr THEN pad := 1; END;
+        IF pad == 1 THEN bg_c := #FED7D7; tx_c := #9B2C2C; ELSE bg_c := #F7FAFC; tx_c := #1A202C; END;
+        IF r_idx == sel_i THEN RECT_P(2, y_pos, 317, y_pos + 20, #2B6CB0, bg_c); ELSE RECT_P(2, y_pos, 317, y_pos + 20, #CBD5E0, bg_c); END;
+        IF tipJed(r_idx) == 1 THEN v_str := ROUND(v_list(r_idx) * 1000, 1) + "mm"; ELSE v_str := ROUND(v_list(r_idx) * 206264.806247, 2) + "''"; END;
+        IF modTest == 1 THEN
+          TEXTOUT_P(imenaObs(r_idx) + " v=" + v_str + " r=" + ROUND(r_list(r_idx), 2) + " tau=" + ROUND(tau_list(r_idx), 2), 6, y_pos + 5, 1, tx_c);
+        ELSE
+          IF tipJed(r_idx) == 1 THEN
+            TEXTOUT_P(imenaObs(r_idx) + " t=" + ROUND(w_list(r_idx), 2) + " s02=" + ROUND(s02_list(r_idx), 1) + " N0=" + ROUND(nab_list(r_idx) * 1000, 1) + "mm", 6, y_pos + 5, 1, tx_c);
+          ELSE
+            TEXTOUT_P(imenaObs(r_idx) + " t=" + ROUND(w_list(r_idx), 2) + " s02=" + ROUND(s02_list(r_idx), 1) + " N0=" + ROUND(nab_list(r_idx) * 206264.806247, 1) + "''", 6, y_pos + 5, 1, tx_c);
+          END;
+        END;
+      END;
+    END;
+    RECT_P(0, 212, 319, 239, #222222, #222222);
+    RECT_P(2, 214, 78, 237, #FFFFFF, #4A5568);
+    IF modTest == 1 THEN TEXTOUT_P("BAARDA", 14, 220, 2, #FFFFFF); ELSE TEXTOUT_P("POPE", 22, 220, 2, #FFFFFF); END;
+    RECT_P(82, 214, 158, 237, #FFFFFF, #2B6CB0); TEXTOUT_P("^  /  v", 96, 220, 2, #FFFFFF);
+    RECT_P(162, 214, 238, 237, #FFFFFF, #C53030); TEXTOUT_P("IZBACI", 174, 220, 2, #FFFFFF);
+    RECT_P(242, 214, 317, 237, #FFFFFF, #2F855A); TEXTOUT_P("GOTOVO", 252, 220, 2, #FFFFFF);
+    ev := WAIT(-1);
+    IF TYPE(ev) == 6 THEN
+      t_ev := ev(1);
+      IF t_ev == 0 OR t_ev == 3 THEN
+        mx := ev(2); my := ev(3);
+        IF my >= 53 AND my < 210 THEN
+          r_idx := top_i + IP((my - 53) / 22);
+          IF r_idx >= 1 AND r_idx <= red THEN sel_i := r_idx; END;
+        END;
+        IF my >= 212 THEN
+          IF mx < 80 THEN IF modTest == 1 THEN modTest := 2; ELSE modTest := 1; END; END;
+          IF mx >= 80 AND mx < 120 AND sel_i > 1 THEN sel_i := sel_i - 1; IF sel_i < top_i THEN top_i := sel_i; END; END;
+          IF mx >= 120 AND mx < 160 AND sel_i < red THEN sel_i := sel_i + 1; IF sel_i > top_i + max_vis - 1 THEN top_i := top_i + 1; END; END;
+          IF mx >= 160 AND mx < 240 THEN
+            izb_pot := 2;
+            CHOOSE(izb_pot, "Izbaciti " + imenaObs(sel_i) + "?", "1) DA, izbaci mjerenje", "2) NE, odustani");
+            IF izb_pot == 1 THEN RETURN sel_i; END;
+          END;
+          IF mx >= 240 THEN RETURN 0; END;
+        END;
+      END;
+    ELSE
+      IF ev == 2 AND sel_i > 1 THEN sel_i := sel_i - 1; IF sel_i < top_i THEN top_i := sel_i; END; END;
+      IF ev == 12 AND sel_i < red THEN sel_i := sel_i + 1; IF sel_i > top_i + max_vis - 1 THEN top_i := top_i + 1; END; END;
+      IF ev == 30 THEN
+        izb_pot := 2;
+        CHOOSE(izb_pot, "Izbaciti " + imenaObs(sel_i) + "?", "1) DA, izbaci mjerenje", "2) NE, odustani");
+        IF izb_pot == 1 THEN RETURN sel_i; END;
+      END;
+      IF ev == 4 THEN RETURN 0; END;
+    END;
+  END;
+END;
+
+PrikaziElipseGresaka(QX, S0, br_pt, naziviPt)
+BEGIN
+  LOCAL matEl, k_pt, qxx, qyy, qxy, disk;
+  LOCAL a_el, b_el, theta_r, theta_d, s0_k;
+  IF S0 > 0 THEN s0_k := S0; ELSE s0_k := 1; END;
+  matEl := MAKEMAT(0, br_pt, 4);
+  FOR k_pt FROM 1 TO br_pt DO
+    qxx := QX(2 * k_pt - 1, 2 * k_pt - 1); qyy := QX(2 * k_pt, 2 * k_pt); qxy := QX(2 * k_pt - 1, 2 * k_pt);
+    disk := SQRT((qxx - qyy)^2 + 4 * qxy^2);
+    a_el := s0_k * SQRT(ABS(qxx + qyy + disk) / 2);
+    b_el := s0_k * SQRT(ABS(qxx + qyy - disk) / 2);
+    IF ABS(qxx - qyy) < 1E-14 AND ABS(qxy) < 1E-14 THEN theta_r := 0; ELSE theta_r := 0.5 * DirekcioniRad(0, 0, 2 * qxy, qxx - qyy); END;
+    theta_d := theta_r * 180 / PI;
+    IF theta_d < 0 THEN theta_d := theta_d + 180; END;
+    IF theta_d >= 180 THEN theta_d := theta_d - 180; END;
+    matEl(k_pt, 1) := a_el * 1000; matEl(k_pt, 2) := b_el * 1000;
+    matEl(k_pt, 3) := theta_d; matEl(k_pt, 4) := s0_k * SQRT(ABS(qxx + qyy)) * 1000;
+  END;
+  EDITMAT(matEl, {"Elipse gresaka [mm, deg]", naziviPt, {"A (mm)", "B (mm)", "Nagib", "mp (mm)"}});
+  RETURN matEl;
+END;
+
+IzaberiParoveRel(br_pt, naziviPt, br_d, matD, aktD)
+BEGIN
+  LOCAL izb_p, n_izb, parovi, k, r, p1, p2;
+  LOCAL a_p, b_p, dup, pr, br_par, ok, s1, s2;
+  IF TYPE(gIzbParovi) <> 6 THEN gIzbParovi := {}; END;
+  n_izb := SIZE(gIzbParovi);
+  izb_p := 1;
+  CHOOSE(izb_p, "Izbor parova za relativne elipse",
+         "1) Izbacena mjerenja (" + n_izb + ")",
+         "2) Aktivne duzine mreze",
+         "3) Svi parovi tacaka",
+         "4) Rucni unos parova");
+  IF izb_p == 0 THEN RETURN {}; END;
+  parovi := {};
+  IF izb_p == 1 THEN
+    IF n_izb < 1 THEN MSGBOX("Jos nema izbacenih mjerenja!"); RETURN {}; END;
+    FOR k FROM 1 TO n_izb DO
+      pr := gIzbParovi(k); p1 := pr(1); p2 := pr(2);
+      IF p1 >= 1 AND p1 <= br_pt AND p2 >= 1 AND p2 <= br_pt AND p1 <> p2 THEN
+        parovi := CONCAT(parovi, {{p1, p2}});
+      END;
+    END;
+    RETURN parovi;
+  END;
+  IF izb_p == 2 THEN
+    IF br_d < 1 THEN RETURN {}; END;
+    FOR k FROM 1 TO br_d DO
+      IF aktD(k) == 1 THEN
+        p1 := IP(matD(k, 1)); p2 := IP(matD(k, 2));
+        IF p1 < p2 THEN a_p := p1; b_p := p2; ELSE a_p := p2; b_p := p1; END;
+        dup := 0;
+        FOR r FROM 1 TO SIZE(parovi) DO
+          pr := parovi(r);
+          IF pr(1) == a_p AND pr(2) == b_p THEN dup := 1; END;
+        END;
+        IF dup == 0 THEN parovi := CONCAT(parovi, {{a_p, b_p}}); END;
+      END;
+    END;
+    RETURN parovi;
+  END;
+  IF izb_p == 3 THEN
+    FOR p1 FROM 1 TO br_pt - 1 DO
+      FOR p2 FROM p1 + 1 TO br_pt DO
+        parovi := CONCAT(parovi, {{p1, p2}});
+      END;
+    END;
+    RETURN parovi;
+  END;
+  br_par := 1;
+  ok := INPUT({br_par}, "Rucni unos parova", {"Broj parova:"}, {"1, 2, ..."});
+  IF ok == 0 OR br_par < 1 THEN RETURN {}; END;
+  FOR k FROM 1 TO IP(br_par) DO
+    s1 := naziviPt(1); s2 := naziviPt(2);
+    ok := INPUT({s1, s2}, "Par " + k + " / " + IP(br_par), {"Prva tacka:", "Druga tacka:"}, {"1", "2"});
+    IF ok == 0 THEN RETURN parovi; END;
+    p1 := PtIndeks(s1, naziviPt); p2 := PtIndeks(s2, naziviPt);
+    IF p1 == 0 OR p2 == 0 OR p1 == p2 THEN
+      MSGBOX("Neispravan par!");
+    ELSE
+      IF p1 < p2 THEN a_p := p1; b_p := p2; ELSE a_p := p2; b_p := p1; END;
+      parovi := CONCAT(parovi, {{a_p, b_p}});
+    END;
+  END;
+  RETURN parovi;
+END;
+
+IzracunajRelElipsu(QX, s0_k, pt1, pt2, k_f)
+BEGIN
+  LOCAL r1x, r1y, r2x, r2y, sdx2, sdy2, sdxdy;
+  LOCAL dif, sum_v, kor, a_mm, b_mm, th_r, th_d;
+  r1x := 2 * pt1 - 1; r1y := 2 * pt1;
+  r2x := 2 * pt2 - 1; r2y := 2 * pt2;
+  sdx2 := s0_k^2 * (QX(r1x, r1x) + QX(r2x, r2x) - 2 * QX(r1x, r2x));
+  sdy2 := s0_k^2 * (QX(r1y, r1y) + QX(r2y, r2y) - 2 * QX(r1y, r2y));
+  sdxdy := s0_k^2 * (QX(r1x, r1y) + QX(r2x, r2y) - QX(r1x, r2y) - QX(r2x, r1y));
+  IF sdx2 < 0 THEN sdx2 := 0; END;
+  IF sdy2 < 0 THEN sdy2 := 0; END;
+  dif := sdx2 - sdy2; sum_v := sdx2 + sdy2;
+  kor := SQRT(dif^2 + 4 * sdxdy^2);
+  a_mm := k_f * SQRT(ABS(sum_v + kor) / 2) * 1000;
+  b_mm := k_f * SQRT(ABS(sum_v - kor) / 2) * 1000;
+  IF ABS(dif) < 1E-16 AND ABS(sdxdy) < 1E-16 THEN
+    th_r := 0;
+  ELSE
+    th_r := 0.5 * DirekcioniRad(0, 0, 2 * sdxdy, dif);
+  END;
+  th_d := th_r * 180 / PI;
+  IF th_d < 0 THEN th_d := th_d + 180; END;
+  IF th_d >= 180 THEN th_d := th_d - 180; END;
+  RETURN {a_mm, b_mm, th_d, sdx2 * 1E6, sdy2 * 1E6, sdxdy * 1E6};
+END;
+
+PrikaziRelElipse(QX, S0, ff7, br_pt, naziviPt, parovi)
+BEGIN
+  LOCAL n_par, tip_k, alfa, ok, k_f, s0_k;
+  LOCAL matRel, zagPar, k, pr, pt1, pt2, rz;
+  n_par := SIZE(parovi);
+  IF n_par < 1 THEN MSGBOX("Nema odabranih parova!"); RETURN 0; END;
+  tip_k := 1;
+  CHOOSE(tip_k, "Tip relativne elipse",
+         "1) Standardna (Helmert, k=1)",
+         "2) Pouzdanosti (Fisher, f1=2, f2=" + ff7 + ")");
+  IF tip_k == 0 THEN RETURN 0; END;
+  IF tip_k == 2 THEN
+    IF ff7 <= 0 THEN MSGBOX("f=" + ff7 + ", koristim k=1."); k_f := 1; ELSE
+      alfa := 0.05;
+      ok := INPUT({alfa}, "Fisher nivo znacajnosti", {"Alfa (npr. 0.05):"}, {"0.05"});
+      IF ok == 0 THEN RETURN 0; END;
+      IF alfa <= 0 OR alfa >= 1 THEN alfa := 0.05; END;
+      k_f := SQRT(2 * FISHER_ICDF(2, ff7, 1 - alfa));
+    END;
+  ELSE
+    k_f := 1;
+  END;
+  IF S0 > 0 THEN s0_k := S0; ELSE s0_k := 1; END;
+  matRel := MAKEMAT(0, n_par, 6); zagPar := {};
+  FOR k FROM 1 TO n_par DO
+    pr := parovi(k); pt1 := pr(1); pt2 := pr(2);
+    rz := IzracunajRelElipsu(QX, s0_k, pt1, pt2, k_f);
+    matRel(k, 1) := rz(1); matRel(k, 2) := rz(2); matRel(k, 3) := rz(3);
+    matRel(k, 4) := rz(4); matRel(k, 5) := rz(5); matRel(k, 6) := rz(6);
+    zagPar := CONCAT(zagPar, {naziviPt(pt1) + "-" + naziviPt(pt2)});
+  END;
+  EDITMAT(matRel, {"Relativne elipse (k=" + ROUND(k_f, 3) + ")", zagPar, {"a(mm)", "b(mm)", "Theta", "sdX2", "sdY2", "sdXdY"}});
+  RETURN matRel;
+END;
+
+SkicaMrezeElipse(br_pt, naziviPt, matYX, br_d, matD, QX, S0, aktD, ff7)
+BEGIN
+  LOCAL minY, maxY, minX, maxX, k_p, rY, rX;
+  LOCAL sk, offX, offY, pt1, pt2, px1, py1;
+  LOCAL px2, py2, qxx, qyy, qxy, disk, a_el;
+  LOCAL b_el, th_d, faktor, t, u_l, v_l;
+  LOCAL dXr, dYr, ex1, ey1, ex2, ey2, s0_k;
+  LOCAL k_el, mx, my, tip_ev, prikAps, prikRel;
+  LOCAL parovi, pr, rz, k_r, mx_m, my_m;
+  LOCAL noviP, s_lbl;
+
+  PostaviStepen();
+  minY := matYX(1, 1); maxY := minY; minX := matYX(1, 2); maxX := minX;
+  FOR k_p FROM 2 TO br_pt DO
+    IF matYX(k_p, 1) < minY THEN minY := matYX(k_p, 1); END;
+    IF matYX(k_p, 1) > maxY THEN maxY := matYX(k_p, 1); END;
+    IF matYX(k_p, 2) < minX THEN minX := matYX(k_p, 2); END;
+    IF matYX(k_p, 2) > maxX THEN maxX := matYX(k_p, 2); END;
+  END;
+  rY := maxY - minY; rX := maxX - minX;
+  IF rY < 1 THEN rY := 1; END;
+  IF rX < 1 THEN rX := 1; END;
+  IF 260 / rY < 170 / rX THEN sk := 260 / rY; ELSE sk := 170 / rX; END;
+  offX := 160 - ((minY + maxY) / 2) * sk; offY := 120 + ((minX + maxX) / 2) * sk;
+  IF S0 > 0 THEN s0_k := S0; ELSE s0_k := 1; END;
+  faktor := 400; prikAps := 1; prikRel := 1;
+  IF TYPE(gIzbParovi) <> 6 THEN gIzbParovi := {}; END;
+  parovi := gIzbParovi;
+  WHILE 1 DO
+    RECT_P(0, 0, 319, 239, #FFFFFF, #FFFFFF);
+    RECT_P(0, 0, 319, 24, #1A365D, #1A365D);
+    TEXTOUT_P("SKICA x" + faktor + " | APS:plava REL:crv(" + SIZE(parovi) + ")", 4, 6, 1, #FFFFFF);
+    RECT_P(260, 2, 317, 22, #FFFFFF, #C53030); TEXTOUT_P("PAROVI", 268, 7, 1, #FFFFFF);
+    IF br_d > 0 THEN
+      FOR k_p FROM 1 TO br_d DO
+        pt1 := IP(matD(k_p, 1)); pt2 := IP(matD(k_p, 2));
+        px1 := IP(offX + matYX(pt1, 1) * sk); py1 := IP(offY - matYX(pt1, 2) * sk);
+        px2 := IP(offX + matYX(pt2, 1) * sk); py2 := IP(offY - matYX(pt2, 2) * sk);
+        IF aktD(k_p) == 1 THEN
+          LINE_P(px1, py1, px2, py2, #718096);
+        ELSE
+          LINE_P(px1, py1, px2, py2, #FCA5A5);
+        END;
+      END;
+    END;
+    FOR k_p FROM 1 TO br_pt DO
+      px1 := IP(offX + matYX(k_p, 1) * sk); py1 := IP(offY - matYX(k_p, 2) * sk);
+      RECT_P(px1 - 2, py1 - 2, px1 + 2, py1 + 2, #000000, #000000);
+      TEXTOUT_P(naziviPt(k_p), px1 + 4, py1 - 6, 1, #1A365D);
+      IF prikAps == 1 THEN
+        qxx := QX(2 * k_p - 1, 2 * k_p - 1); qyy := QX(2 * k_p, 2 * k_p); qxy := QX(2 * k_p - 1, 2 * k_p);
+        disk := SQRT((qxx - qyy)^2 + 4 * qxy^2);
+        a_el := s0_k * SQRT(ABS(qxx + qyy + disk) / 2) * faktor * sk;
+        b_el := s0_k * SQRT(ABS(qxx + qyy - disk) / 2) * faktor * sk;
+        IF ABS(qxx - qyy) < 1E-14 AND ABS(qxy) < 1E-14 THEN th_d := 0; ELSE th_d := 0.5 * DirekcioniRad(0, 0, 2 * qxy, qxx - qyy) * 180 / PI; END;
+        IF a_el > 0.5 THEN
+          FOR k_el FROM 0 TO 23 DO
+            t := k_el * 15;
+            u_l := a_el * COS(t); v_l := b_el * SIN(t);
+            dXr := u_l * COS(th_d) - v_l * SIN(th_d); dYr := u_l * SIN(th_d) + v_l * COS(th_d);
+            ex1 := IP(px1 + dYr); ey1 := IP(py1 - dXr);
+            u_l := a_el * COS(t + 15); v_l := b_el * SIN(t + 15);
+            dXr := u_l * COS(th_d) - v_l * SIN(th_d); dYr := u_l * SIN(th_d) + v_l * COS(th_d);
+            ex2 := IP(px1 + dYr); ey2 := IP(py1 - dXr);
+            LINE_P(ex1, ey1, ex2, ey2, #1D4ED8);
+          END;
+        END;
+      END;
+    END;
+    IF prikRel == 1 AND SIZE(parovi) > 0 THEN
+      FOR k_r FROM 1 TO SIZE(parovi) DO
+        pr := parovi(k_r); pt1 := pr(1); pt2 := pr(2);
+        IF pt1 >= 1 AND pt1 <= br_pt AND pt2 >= 1 AND pt2 <= br_pt THEN
+          px1 := IP(offX + matYX(pt1, 1) * sk); py1 := IP(offY - matYX(pt1, 2) * sk);
+          px2 := IP(offX + matYX(pt2, 1) * sk); py2 := IP(offY - matYX(pt2, 2) * sk);
+          mx_m := IP((px1 + px2) / 2); my_m := IP((py1 + py2) / 2);
+          LINE_P(px1, py1, px2, py2, #FCA5A5);
+          rz := IzracunajRelElipsu(QX, s0_k, pt1, pt2, 1);
+          a_el := (rz(1) / 1000) * faktor * sk;
+          b_el := (rz(2) / 1000) * faktor * sk;
+          th_d := rz(3);
+          IF a_el > 0.5 THEN
+            FOR k_el FROM 0 TO 23 DO
+              t := k_el * 15;
+              u_l := a_el * COS(t); v_l := b_el * SIN(t);
+              dXr := u_l * COS(th_d) - v_l * SIN(th_d); dYr := u_l * SIN(th_d) + v_l * COS(th_d);
+              ex1 := IP(mx_m + dYr); ey1 := IP(my_m - dXr);
+              u_l := a_el * COS(t + 15); v_l := b_el * SIN(t + 15);
+              dXr := u_l * COS(th_d) - v_l * SIN(th_d); dYr := u_l * SIN(th_d) + v_l * COS(th_d);
+              ex2 := IP(mx_m + dYr); ey2 := IP(my_m - dXr);
+              LINE_P(ex1, ey1, ex2, ey2, #DC2626);
+            END;
+          END;
+          TEXTOUT_P(naziviPt(pt1) + "-" + naziviPt(pt2), mx_m + 3, my_m - 6, 1, #DC2626);
+        END;
+      END;
+    END;
+    RECT_P(0, 214, 319, 239, #222222, #222222);
+    RECT_P(2, 216, 62, 237, #FFFFFF, #4A5568); TEXTOUT_P("ZOOM -", 8, 221, 1, #FFFFFF);
+    RECT_P(65, 216, 125, 237, #FFFFFF, #2B6CB0); TEXTOUT_P("ZOOM +", 71, 221, 1, #FFFFFF);
+    IF prikAps == 1 THEN s_lbl := "APS:DA"; ELSE s_lbl := "APS:NE"; END;
+    RECT_P(128, 216, 190, 237, #FFFFFF, #1D4ED8); TEXTOUT_P(s_lbl, 136, 221, 1, #FFFFFF);
+    IF prikRel == 1 THEN s_lbl := "REL:DA"; ELSE s_lbl := "REL:NE"; END;
+    RECT_P(193, 216, 255, 237, #FFFFFF, #DC2626); TEXTOUT_P(s_lbl, 201, 221, 1, #FFFFFF);
+    RECT_P(258, 216, 317, 237, #FFFFFF, #744210); TEXTOUT_P("NAZAD", 268, 221, 1, #FFFFFF);
+    WHILE GETKEY <> -1 DO END;
+    t := WAIT(-1);
+    IF TYPE(t) == 6 THEN
+      tip_ev := t(1);
+      IF tip_ev == 0 OR tip_ev == 3 THEN
+        mx := t(2); my := t(3);
+        IF my <= 24 AND mx >= 258 THEN
+          noviP := IzaberiParoveRel(br_pt, naziviPt, br_d, matD, aktD);
+          IF SIZE(noviP) > 0 THEN parovi := noviP; prikRel := 1; END;
+        END;
+        IF my >= 214 THEN
+          IF mx < 64 THEN IF faktor > 25 THEN faktor := faktor / 2; END; END;
+          IF mx >= 64 AND mx < 127 THEN faktor := faktor * 2; END;
+          IF mx >= 127 AND mx < 192 THEN IF prikAps == 1 THEN prikAps := 0; ELSE prikAps := 1; END; END;
+          IF mx >= 192 AND mx < 257 THEN IF prikRel == 1 THEN prikRel := 0; ELSE prikRel := 1; END; END;
+          IF mx >= 257 THEN RETURN 0; END;
+        END;
+      END;
+    ELSE
+      IF t == 45 THEN IF faktor > 25 THEN faktor := faktor / 2; END; ELSE
+        IF t == 50 THEN faktor := faktor * 2; ELSE RETURN 0; END;
+      END;
+    END;
+  END;
+END;
+
+Izvjestaj2D_UI(opisPrisile, red, kolona, ff7, OM1, S0, trag_qx, KoorIzr, naziviPt, br_pt)
+BEGIN
+  LOCAL tab, top_i, max_vis, k, r_idx, y_pos;
+  LOCAL ev, t_ev, mx, my, s0_k, dx_m, dy_m;
+  LOCAL mp_mm, v_str, v_val;
+  IF S0 > 0 THEN s0_k := S0; ELSE s0_k := 1; END;
+  tab := 1; top_i := 1; max_vis := 7;
+  WHILE GETKEY <> -1 DO END;
+  WHILE 1 DO
+    RECT_P(0, 0, 319, 239, #FFFFFF, #FFFFFF);
+    RECT_P(0, 0, 319, 24, #1A365D, #1A365D);
+    TEXTOUT_P("IZVJESTAJ 2D | s0=" + ROUND(S0, 4) + " | f=" + ff7, 8, 6, 1, #FFFFFF);
+    RECT_P(0, 25, 106, 44, #CBD5E0, #EDF2F7); RECT_P(107, 25, 213, 44, #CBD5E0, #EDF2F7); RECT_P(214, 25, 319, 44, #CBD5E0, #EDF2F7);
+    IF tab == 1 THEN RECT_P(0, 25, 106, 44, #1A365D, #2B6CB0); TEXTOUT_P("1) OPSTE", 22, 30, 1, #FFFFFF); ELSE TEXTOUT_P("1) OPSTE", 22, 30, 1, #1A202C); END;
+    IF tab == 2 THEN RECT_P(107, 25, 213, 44, #1A365D, #2B6CB0); TEXTOUT_P("2) KOORD.", 126, 30, 1, #FFFFFF); ELSE TEXTOUT_P("2) KOORD.", 126, 30, 1, #1A202C); END;
+    IF tab == 3 THEN RECT_P(214, 25, 319, 44, #1A365D, #2B6CB0); TEXTOUT_P("3) POPR. v", 232, 30, 1, #FFFFFF); ELSE TEXTOUT_P("3) POPR. v", 232, 30, 1, #1A202C); END;
+    IF tab == 1 THEN
+      RECT_P(8, 52, 311, 204, #CBD5E0, #F7FAFC);
+      TEXTOUT_P("Datum: " + opisPrisile, 16, 62, 2, #1A365D);
+      TEXTOUT_P("Broj mjerenja (n): " + red, 16, 86, 2, #000000);
+      TEXTOUT_P("Broj nepoznanica (u): " + kolona, 16, 108, 2, #000000);
+      TEXTOUT_P("Stepeni slobode (f): " + ff7, 16, 130, 2, #000000);
+      TEXTOUT_P("Omega = v^T*P*v = " + ROUND(OM1, 4), 16, 152, 2, #22543D);
+      TEXTOUT_P("s0 = " + ROUND(S0, 4) + " | tr(Qx) = " + ROUND(trag_qx, 6), 16, 174, 2, #9B2C2C);
+    END;
+    IF tab == 2 THEN
+      RECT_P(0, 45, 319, 60, #E2E8F0, #E2E8F0); TEXTOUT_P("Tc | Y_izr / X_izr (m) | dY / dX / mp(mm)", 6, 48, 1, #1A365D);
+      FOR k FROM 0 TO max_vis - 1 DO
+        r_idx := top_i + k;
+        IF r_idx <= br_pt THEN
+          y_pos := 62 + k * 21;
+          dy_m := Dd1(2 * r_idx, 1) * 1000; dx_m := Dd1(2 * r_idx - 1, 1) * 1000;
+          mp_mm := s0_k * SQRT(ABS(Qx1(2 * r_idx - 1, 2 * r_idx - 1) + Qx1(2 * r_idx, 2 * r_idx))) * 1000;
+          TEXTOUT_P(naziviPt(r_idx) + ": " + ROUND(KoorIzr(r_idx, 1), 3) + ", " + ROUND(KoorIzr(r_idx, 2), 3), 6, y_pos, 1, #000000);
+          TEXTOUT_P("   dY=" + ROUND(dy_m, 1) + " dX=" + ROUND(dx_m, 1) + " mp=" + ROUND(mp_mm, 1) + "mm", 6, y_pos + 10, 1, #2B6CB0);
+        END;
+      END;
+    END;
+    IF tab == 3 THEN
+      RECT_P(0, 45, 319, 60, #E2E8F0, #E2E8F0); TEXTOUT_P("Mjerenje | Popravka v [mm ili '']", 6, 48, 1, #1A365D);
+      FOR k FROM 0 TO max_vis - 1 DO
+        r_idx := top_i + k;
+        IF r_idx <= red THEN
+          y_pos := 62 + k * 21; v_val := Vv1(r_idx, 1);
+          IF gTipJ(r_idx) == 1 THEN v_str := ROUND(v_val * 1000, 2) + " mm"; ELSE v_str := ROUND(v_val * 206264.806247, 2) + " ''"; END;
+          TEXTOUT_P(gImena(r_idx) + " :  v = " + v_str, 8, y_pos + 4, 1, #1A202C);
+        END;
+      END;
+    END;
+    RECT_P(0, 212, 319, 239, #222222, #222222);
+    RECT_P(2, 214, 104, 237, #FFFFFF, #4A5568); TEXTOUT_P("GORE ^", 24, 220, 2, #FFFFFF);
+    RECT_P(108, 214, 210, 237, #FFFFFF, #4A5568); TEXTOUT_P("DOLE v", 132, 220, 2, #FFFFFF);
+    RECT_P(214, 214, 317, 237, #FFFFFF, #744210); TEXTOUT_P("NAZAD", 244, 220, 2, #FFFFFF);
+    ev := WAIT(-1);
+    IF TYPE(ev) == 6 THEN
+      t_ev := ev(1);
+      IF t_ev == 0 OR t_ev == 3 THEN
+        mx := ev(2); my := ev(3);
+        IF my >= 25 AND my <= 44 THEN
+          IF mx < 107 THEN tab := 1; ELSE IF mx < 214 THEN tab := 2; ELSE tab := 3; END; END;
+          top_i := 1;
+        END;
+        IF my >= 212 THEN
+          IF mx < 106 AND top_i > 1 THEN top_i := top_i - 1; END;
+          IF mx >= 106 AND mx < 212 THEN
+            IF tab == 2 AND top_i + max_vis - 1 < br_pt THEN top_i := top_i + 1; END;
+            IF tab == 3 AND top_i + max_vis - 1 < red THEN top_i := top_i + 1; END;
+          END;
+          IF mx >= 212 THEN RETURN 0; END;
+        END;
+      END;
+    ELSE
+      IF ev == 2 AND top_i > 1 THEN top_i := top_i - 1; END;
+      IF ev == 12 THEN
+        IF tab == 2 AND top_i + max_vis - 1 < br_pt THEN top_i := top_i + 1; END;
+        IF tab == 3 AND top_i + max_vis - 1 < red THEN top_i := top_i + 1; END;
+      END;
+      IF ev == 4 OR ev == 30 THEN RETURN 0; END;
+    END;
+  END;
+END;
+
+Izvjestaj1D_UI(opisPrisile, br_n, br_pt, ff7, OM1, S0, matH_izr, naziviPt, imenaObs, matV)
+BEGIN
+  LOCAL tab, top_i, max_vis, k, r_idx, y_pos;
+  LOCAL ev, t_ev, mx, my;
+  tab := 1; top_i := 1; max_vis := 7;
+  WHILE GETKEY <> -1 DO END;
+  WHILE 1 DO
+    RECT_P(0, 0, 319, 239, #FFFFFF, #FFFFFF);
+    RECT_P(0, 0, 319, 24, #1A365D, #1A365D);
+    TEXTOUT_P("IZVJESTAJ 1D | s0=" + ROUND(S0, 4) + " | f=" + ff7, 8, 6, 1, #FFFFFF);
+    RECT_P(0, 25, 106, 44, #CBD5E0, #EDF2F7); RECT_P(107, 25, 213, 44, #CBD5E0, #EDF2F7); RECT_P(214, 25, 319, 44, #CBD5E0, #EDF2F7);
+    IF tab == 1 THEN RECT_P(0, 25, 106, 44, #1A365D, #2B6CB0); TEXTOUT_P("1) OPSTE", 22, 30, 1, #FFFFFF); ELSE TEXTOUT_P("1) OPSTE", 22, 30, 1, #1A202C); END;
+    IF tab == 2 THEN RECT_P(107, 25, 213, 44, #1A365D, #2B6CB0); TEXTOUT_P("2) VISINE", 126, 30, 1, #FFFFFF); ELSE TEXTOUT_P("2) VISINE", 126, 30, 1, #1A202C); END;
+    IF tab == 3 THEN RECT_P(214, 25, 319, 44, #1A365D, #2B6CB0); TEXTOUT_P("3) POPR. v", 232, 30, 1, #FFFFFF); ELSE TEXTOUT_P("3) POPR. v", 232, 30, 1, #1A202C); END;
+    IF tab == 1 THEN
+      RECT_P(8, 52, 311, 204, #CBD5E0, #F7FAFC);
+      TEXTOUT_P("Datum: " + opisPrisile, 16, 66, 2, #1A365D);
+      TEXTOUT_P("Broj mjerenja (n): " + br_n, 16, 92, 2, #000000);
+      TEXTOUT_P("Broj repera (u): " + br_pt, 16, 114, 2, #000000);
+      TEXTOUT_P("Stepeni slobode (f): " + ff7, 16, 136, 2, #000000);
+      TEXTOUT_P("Omega = v^T*P*v = " + ROUND(OM1, 4), 16, 158, 2, #22543D);
+      TEXTOUT_P("s0 = " + ROUND(S0, 4), 16, 180, 2, #9B2C2C);
+    END;
+    IF tab == 2 THEN
+      RECT_P(0, 45, 319, 60, #E2E8F0, #E2E8F0); TEXTOUT_P("Reper | H_izr (m) | dH (mm) | mH (mm)", 6, 48, 1, #1A365D);
+      FOR k FROM 0 TO max_vis - 1 DO
+        r_idx := top_i + k;
+        IF r_idx <= br_pt THEN
+          y_pos := 62 + k * 21;
+          TEXTOUT_P(naziviPt(r_idx) + ": " + ROUND(matH_izr(r_idx, 1), 4) + "m  dH=" + ROUND(matH_izr(r_idx, 2), 2) + "mm  mH=" + ROUND(matH_izr(r_idx, 3), 2) + "mm", 6, y_pos + 4, 1, #000000);
+        END;
+      END;
+    END;
+    IF tab == 3 THEN
+      RECT_P(0, 45, 319, 60, #E2E8F0, #E2E8F0); TEXTOUT_P("Mjerenje | Popravka v (mm)", 6, 48, 1, #1A365D);
+      FOR k FROM 0 TO max_vis - 1 DO
+        r_idx := top_i + k;
+        IF r_idx <= br_n THEN
+          y_pos := 62 + k * 21;
+          TEXTOUT_P(imenaObs(r_idx) + " :  v = " + ROUND(matV(r_idx, 1) * 1000, 2) + " mm", 8, y_pos + 4, 1, #1A202C);
+        END;
+      END;
+    END;
+    RECT_P(0, 212, 319, 239, #222222, #222222);
+    RECT_P(2, 214, 104, 237, #FFFFFF, #4A5568); TEXTOUT_P("GORE ^", 24, 220, 2, #FFFFFF);
+    RECT_P(108, 214, 210, 237, #FFFFFF, #4A5568); TEXTOUT_P("DOLE v", 132, 220, 2, #FFFFFF);
+    RECT_P(214, 214, 317, 237, #FFFFFF, #744210); TEXTOUT_P("NAZAD", 244, 220, 2, #FFFFFF);
+    ev := WAIT(-1);
+    IF TYPE(ev) == 6 THEN
+      t_ev := ev(1);
+      IF t_ev == 0 OR t_ev == 3 THEN
+        mx := ev(2); my := ev(3);
+        IF my >= 25 AND my <= 44 THEN
+          IF mx < 107 THEN tab := 1; ELSE IF mx < 214 THEN tab := 2; ELSE tab := 3; END; END;
+          top_i := 1;
+        END;
+        IF my >= 212 THEN
+          IF mx < 106 AND top_i > 1 THEN top_i := top_i - 1; END;
+          IF mx >= 106 AND mx < 212 THEN
+            IF tab == 2 AND top_i + max_vis - 1 < br_pt THEN top_i := top_i + 1; END;
+            IF tab == 3 AND top_i + max_vis - 1 < br_n THEN top_i := top_i + 1; END;
+          END;
+          IF mx >= 212 THEN RETURN 0; END;
+        END;
+      END;
+    ELSE
+      IF ev == 2 AND top_i > 1 THEN top_i := top_i - 1; END;
+      IF ev == 12 THEN
+        IF tab == 2 AND top_i + max_vis - 1 < br_pt THEN top_i := top_i + 1; END;
+        IF tab == 3 AND top_i + max_vis - 1 < br_n THEN top_i := top_i + 1; END;
+      END;
+      IF ev == 4 OR ev == 30 THEN RETURN 0; END;
+    END;
+  END;
+END;
+
+RijesiKorak2D(MatA, Pcur, MatO, br_pt, u_tot, prevDd, prevSx, imaPrev)
+BEGIN
+  LOCAL red, sz_g, g_col, num_f, ff7, NN, UU;
+  LOCAL Amin, c_novi, j, k, i, is_f, NN_red;
+  LOCAL UU_red, QX_red, Dd_red, QX, Delta, VV, r2;
+  LOCAL d_chk, m_g1, E_mat, D_mat, m_d1, Omega, OM1;
+  LOCAL S0, s0_k, AQAT, n_grp, grpVpv, grpR, grpCnt;
+  LOCAL grpSigS, obsGrp, g, kod_i, p_i, qvv_i, r_i;
+  LOCAL v_i, s_disp, s0g2, Pnext, matObs, matGrp, matEl;
+  LOCAL matRaz, qxx, qyy, qxy, disk, a_el, b_el;
+  LOCAL th_d, sx_cur, dd_cur, ds_cur, max_dd, max_ds;
+
+  red := SIZE(MatO); red := red(1);
+  NN := TRN(MatA) * Pcur * MatA;
+  UU := TRN(MatA) * Pcur * MatO;
+  IF gTipDat2D == 1 OR gTipDat2D == 2 THEN
+    num_f := SIZE(gFiks2D); ff7 := red - u_tot + num_f;
+    Amin := MAKEMAT(0, red, u_tot - num_f); c_novi := 1;
+    FOR j FROM 1 TO u_tot DO
+      is_f := 0; FOR k FROM 1 TO num_f DO IF j == gFiks2D(k) THEN is_f := 1; END; END;
+      IF is_f == 0 THEN FOR i FROM 1 TO red DO Amin(i, c_novi) := MatA(i, j); END; c_novi := c_novi + 1; END;
+    END;
+    NN_red := TRN(Amin) * Pcur * Amin; UU_red := TRN(Amin) * Pcur * MatO;
+    QX_red := inv(NN_red); Dd_red := -1 * QX_red * UU_red;
+    QX := MAKEMAT(0, u_tot, u_tot); Delta := MAKEMAT(0, u_tot, 1); c_novi := 1;
+    FOR j FROM 1 TO u_tot DO
+      is_f := 0; FOR k FROM 1 TO num_f DO IF j == gFiks2D(k) THEN is_f := 1; END; END;
+      IF is_f == 0 THEN
+        Delta(j, 1) := Dd_red(c_novi, 1); r2 := 1;
+        FOR i FROM 1 TO u_tot DO
+          d_chk := 0; FOR k FROM 1 TO num_f DO IF i == gFiks2D(k) THEN d_chk := 1; END; END;
+          IF d_chk == 0 THEN QX(i, j) := QX_red(r2, c_novi); r2 := r2 + 1; END;
+        END;
+        c_novi := c_novi + 1;
+      END;
+    END;
+    VV := Amin * Dd_red + MatO;
+  ELSE
+    sz_g := SIZE(gMatG2D); g_col := sz_g(2); ff7 := red - u_tot + g_col;
+    IF gTipDat2D == 3 THEN
+      m_g1 := inv(NN + gMatG2D * TRN(gMatG2D)); QX := m_g1 * NN * m_g1;
+    ELSE
+      E_mat := MAKEMAT(0, u_tot, u_tot);
+      FOR k FROM 1 TO SIZE(gFiks2D) DO j := gFiks2D(k); IF j >= 1 AND j <= u_tot THEN E_mat(j, j) := 1; END; END;
+      D_mat := E_mat * gMatG2D; m_d1 := inv(NN + D_mat * TRN(D_mat)); QX := m_d1 * NN * m_d1;
+    END;
+    Delta := -1 * QX * UU; VV := MatA * Delta + MatO;
+  END;
+  Omega := TRN(VV) * Pcur * VV; OM1 := REDIM(Omega, 1);
+  IF ff7 > 0 THEN S0 := SQRT(OM1(1) / ff7); ELSE S0 := 0; END;
+  IF S0 > 0 THEN s0_k := S0; ELSE s0_k := 1; END;
+
+  n_grp := SIZE(gGrKod); grpVpv := {}; grpR := {}; grpCnt := {}; grpSigS := {};
+  FOR g FROM 1 TO n_grp DO grpVpv := CONCAT(grpVpv, {0}); grpR := CONCAT(grpR, {0}); grpCnt := CONCAT(grpCnt, {0}); grpSigS := CONCAT(grpSigS, {0}); END;
+  AQAT := MatA * QX * TRN(MatA); obsGrp := {}; matObs := MAKEMAT(0, red, 5);
+  FOR i FROM 1 TO red DO
+    kod_i := gTipJDet(i); g := 1;
+    FOR k FROM 1 TO n_grp DO IF gGrKod(k) == kod_i THEN g := k; END; END;
+    obsGrp := CONCAT(obsGrp, {g});
+    p_i := Pcur(i, i); qvv_i := (1 / p_i) - AQAT(i, i);
+    IF qvv_i < 1E-12 THEN qvv_i := 1E-12; END;
+    r_i := p_i * qvv_i; v_i := VV(i, 1);
+    IF kod_i < 200 THEN s_disp := 1000 / SQRT(p_i); matObs(i, 1) := v_i * 1000; ELSE s_disp := 206264.806247 / SQRT(p_i); matObs(i, 1) := v_i * 206264.806247; END;
+    matObs(i, 2) := s_disp; matObs(i, 4) := r_i; matObs(i, 5) := ABS(v_i) / SQRT(qvv_i);
+    grpVpv(g) := grpVpv(g) + v_i^2 * p_i; grpR(g) := grpR(g) + r_i;
+    grpCnt(g) := grpCnt(g) + 1; grpSigS(g) := grpSigS(g) + s_disp;
+  END;
+
+  matGrp := MAKEMAT(0, n_grp, 5);
+  FOR g FROM 1 TO n_grp DO
+    IF grpR(g) > 1E-9 THEN s0g2 := grpVpv(g) / grpR(g); ELSE s0g2 := 1; END;
+    IF s0g2 < 0.01 THEN s0g2 := 0.01; END;
+    IF grpCnt(g) > 0 THEN s_disp := grpSigS(g) / grpCnt(g); ELSE s_disp := 0; END;
+    matGrp(g, 1) := grpVpv(g); matGrp(g, 2) := grpR(g); matGrp(g, 3) := s0g2;
+    matGrp(g, 4) := s_disp; matGrp(g, 5) := s_disp * SQRT(s0g2);
+  END;
+  Pnext := Pcur;
+  FOR i FROM 1 TO red DO
+    g := obsGrp(i); s0g2 := matGrp(g, 3);
+    Pnext(i, i) := Pcur(i, i) / s0g2; matObs(i, 3) := matObs(i, 2) * SQRT(s0g2);
+  END;
+
+  matEl := MAKEMAT(0, br_pt, 4);
+  FOR i FROM 1 TO br_pt DO
+    qxx := QX(2 * i - 1, 2 * i - 1); qyy := QX(2 * i, 2 * i); qxy := QX(2 * i - 1, 2 * i);
+    disk := SQRT((qxx - qyy)^2 + 4 * qxy^2);
+    a_el := s0_k * SQRT(ABS(qxx + qyy + disk) / 2); b_el := s0_k * SQRT(ABS(qxx + qyy - disk) / 2);
+    IF ABS(qxx - qyy) < 1E-14 AND ABS(qxy) < 1E-14 THEN th_d := 0; ELSE th_d := 0.5 * DirekcioniRad(0, 0, 2 * qxy, qxx - qyy) * 180 / PI; END;
+    IF th_d < 0 THEN th_d := th_d + 180; END;
+    IF th_d >= 180 THEN th_d := th_d - 180; END;
+    matEl(i, 1) := a_el * 1000; matEl(i, 2) := b_el * 1000; matEl(i, 3) := th_d; matEl(i, 4) := s0_k * SQRT(ABS(qxx + qyy)) * 1000;
+  END;
+
+  matRaz := MAKEMAT(0, 2 * br_pt, 4); max_dd := 0; max_ds := 0;
+  FOR k FROM 1 TO 2 * br_pt DO
+    sx_cur := s0_k * SQRT(ABS(QX(k, k)));
+    matRaz(k, 1) := Delta(k, 1); matRaz(k, 2) := sx_cur;
+    IF imaPrev == 1 THEN
+      dd_cur := Delta(k, 1) - prevDd(k, 1); ds_cur := sx_cur - prevSx(k, 1);
+      matRaz(k, 3) := dd_cur; matRaz(k, 4) := ds_cur;
+      IF ABS(dd_cur) > max_dd THEN max_dd := ABS(dd_cur); END;
+      IF ABS(ds_cur) > max_ds THEN max_ds := ABS(ds_cur); END;
+    END;
+  END;
+  gVceQX := QX; gVceDd := Delta; gVceVV := VV; gVceObs := matObs;
+  gVceGrp := matGrp; gVceEl := matEl; gVceRaz := matRaz; gVcePnext := Pnext;
+  RETURN {S0, ff7, OM1(1), max_dd, max_ds};
+END;
+
+OtvoriVceMatrice2D(iter, zagObs, nazPt, zagGrp, zagKoord)
+BEGIN
+  LOCAL izb_n;
+  EDITMAT(gVceObs, {"VCE Iter " + iter + ": Mjerenja [mm/'']", zagObs, {"v", "s_old", "s_new", "r", "w"}});
+  EDITMAT(gVceEl, {"VCE Iter " + iter + ": Elipse [mm, deg]", nazPt, {"A(mm)", "B(mm)", "Nagib", "mp(mm)"}});
+  EDITMAT(gVceGrp, {"VCE Iter " + iter + ": Grupe [Sig: mm/'']", zagGrp, {"vTPv", "Sum r", "s0g^2", "Sig0", "Sig1"}});
+  EDITMAT(gVceRaz, {"VCE Iter " + iter + ": Razlike [m]", zagKoord, {"d(m)", "sx(m)", "d_i-1", "sx_i-1"}});
+  izb_n := 1;
+  CHOOSE(izb_n, "VCE Iteracija " + iter + " - Nova iteracija?", "1) DA - pokreni iteraciju " + (iter + 1), "2) NE - ostani ovdje");
+  IF izb_n == 1 THEN RETURN 1; END;
+  RETURN 0;
+END;
+
+CrtajVceElipse2D(br_pt, nazPt, matYX, br_d, QX, S0, iter)
+BEGIN
+  LOCAL minY, maxY, minX, maxX, k_p, rY, rX;
+  LOCAL sk, offX, offY, pt1, pt2, px1, py1;
+  LOCAL px2, py2, qxx, qyy, qxy, disk, a_el;
+  LOCAL b_el, th_d, faktor, t, u_l, v_l;
+  LOCAL dXr, dYr, ex1, ey1, ex2, ey2, s0_k;
+  LOCAL k_el, mx, my, tip_ev;
+  PostaviStepen();
+  minY := matYX(1, 1); maxY := minY; minX := matYX(1, 2); maxX := minX;
+  FOR k_p FROM 2 TO br_pt DO
+    IF matYX(k_p, 1) < minY THEN minY := matYX(k_p, 1); END;
+    IF matYX(k_p, 1) > maxY THEN maxY := matYX(k_p, 1); END;
+    IF matYX(k_p, 2) < minX THEN minX := matYX(k_p, 2); END;
+    IF matYX(k_p, 2) > maxX THEN maxX := matYX(k_p, 2); END;
+  END;
+  rY := maxY - minY; rX := maxX - minX;
+  IF rY < 1 THEN rY := 1; END;
+  IF rX < 1 THEN rX := 1; END;
+  IF 260 / rY < 170 / rX THEN sk := 260 / rY; ELSE sk := 170 / rX; END;
+  offX := 160 - ((minY + maxY) / 2) * sk; offY := 120 + ((minX + maxX) / 2) * sk;
+  IF S0 > 0 THEN s0_k := S0; ELSE s0_k := 1; END;
+  faktor := 400;
+  WHILE 1 DO
+    RECT_P(0, 0, 319, 239, #FFFFFF, #FFFFFF);
+    RECT_P(0, 0, 319, 24, #1A365D, #1A365D);
+    TEXTOUT_P("VCE ITER " + iter + " | Elipsa x" + faktor + " | s0=" + ROUND(S0, 3), 6, 6, 1, #FFFFFF);
+    IF br_d > 0 THEN
+      FOR k_p FROM 1 TO br_d DO
+        IF gAktD(k_p) == 1 THEN
+          pt1 := IP(gMatD(k_p, 1)); pt2 := IP(gMatD(k_p, 2));
+          px1 := IP(offX + matYX(pt1, 1) * sk); py1 := IP(offY - matYX(pt1, 2) * sk);
+          px2 := IP(offX + matYX(pt2, 1) * sk); py2 := IP(offY - matYX(pt2, 2) * sk);
+          LINE_P(px1, py1, px2, py2, #718096);
+        END;
+      END;
+    END;
+    FOR k_p FROM 1 TO br_pt DO
+      px1 := IP(offX + matYX(k_p, 1) * sk); py1 := IP(offY - matYX(k_p, 2) * sk);
+      RECT_P(px1 - 2, py1 - 2, px1 + 2, py1 + 2, #000000, #000000);
+      TEXTOUT_P(nazPt(k_p), px1 + 4, py1 - 6, 1, #1A365D);
+      qxx := QX(2 * k_p - 1, 2 * k_p - 1); qyy := QX(2 * k_p, 2 * k_p); qxy := QX(2 * k_p - 1, 2 * k_p);
+      disk := SQRT((qxx - qyy)^2 + 4 * qxy^2);
+      a_el := s0_k * SQRT(ABS(qxx + qyy + disk) / 2) * faktor * sk;
+      b_el := s0_k * SQRT(ABS(qxx + qyy - disk) / 2) * faktor * sk;
+      IF ABS(qxx - qyy) < 1E-14 AND ABS(qxy) < 1E-14 THEN th_d := 0; ELSE th_d := 0.5 * DirekcioniRad(0, 0, 2 * qxy, qxx - qyy) * 180 / PI; END;
+      IF a_el > 0.5 THEN
+        FOR k_el FROM 0 TO 23 DO
+          t := k_el * 15;
+          u_l := a_el * COS(t); v_l := b_el * SIN(t);
+          dXr := u_l * COS(th_d) - v_l * SIN(th_d); dYr := u_l * SIN(th_d) + v_l * COS(th_d);
+          ex1 := IP(px1 + dYr); ey1 := IP(py1 - dXr);
+          u_l := a_el * COS(t + 15); v_l := b_el * SIN(t + 15);
+          dXr := u_l * COS(th_d) - v_l * SIN(th_d); dYr := u_l * SIN(th_d) + v_l * COS(th_d);
+          ex2 := IP(px1 + dYr); ey2 := IP(py1 - dXr);
+          LINE_P(ex1, ey1, ex2, ey2, #1D4ED8);
+        END;
+      END;
+    END;
+    RECT_P(0, 214, 319, 239, #222222, #222222);
+    RECT_P(2, 216, 104, 237, #FFFFFF, #4A5568); TEXTOUT_P("- SMANJI", 20, 221, 2, #FFFFFF);
+    RECT_P(108, 216, 210, 237, #FFFFFF, #2B6CB0); TEXTOUT_P("+ UVECAJ", 126, 221, 2, #FFFFFF);
+    RECT_P(214, 216, 317, 237, #FFFFFF, #744210); TEXTOUT_P("NAZAD", 242, 221, 2, #FFFFFF);
+    WHILE GETKEY <> -1 DO END;
+    t := WAIT(-1);
+    IF TYPE(t) == 6 THEN
+      tip_ev := t(1);
+      IF tip_ev == 0 OR tip_ev == 3 THEN
+        mx := t(2); my := t(3);
+        IF my >= 214 THEN
+          IF mx < 106 THEN IF faktor > 25 THEN faktor := faktor / 2; END; ELSE
+            IF mx < 212 THEN faktor := faktor * 2; ELSE RETURN 0; END;
+          END;
+        END;
+      END;
+    ELSE
+      IF t == 45 THEN IF faktor > 25 THEN faktor := faktor / 2; END; ELSE
+        IF t == 50 THEN faktor := faktor * 2; ELSE RETURN 0; END;
+      END;
+    END;
+  END;
+END;
+
+ProcjenaVarijans2D(MatA, P0, MatO, infoM, nazPt, matYX, zagKol, br_d_tot, imenaObs)
+BEGIN
+  LOCAL br_pt, red, u_tot, k, r, kod_k, ima_g;
+  LOCAL Pcur, iter, prevDd, prevSx, imaPrev, rez;
+  LOCAL S0, ff7, Om, max_dd, max_ds, zagKoord;
+  LOCAL tab, top_i, max_vis, y_pos, r_idx, n_grp;
+  LOCAL ev, t_ev, mx, my, izb_k, s_jed, r_koor;
+  LOCAL tr_qx, izb_m, next_it, k_el;
+
+  br_pt := infoM(1); red := infoM(2) + infoM(3) + infoM(4); u_tot := 2 * br_pt + infoM(5);
+  gGrKod := {}; gGrNaz := {};
+  FOR r FROM 1 TO red DO
+    kod_k := gTipJDet(r); ima_g := 0;
+    FOR k FROM 1 TO SIZE(gGrKod) DO IF gGrKod(k) == kod_k THEN ima_g := 1; END; END;
+    IF ima_g == 0 THEN
+      gGrKod := CONCAT(gGrKod, {kod_k});
+      IF kod_k < 200 THEN gGrNaz := CONCAT(gGrNaz, {"Duz G" + (kod_k - 100)}); END;
+      IF kod_k >= 200 AND kod_k < 300 THEN gGrNaz := CONCAT(gGrNaz, {"Pra G" + (kod_k - 200)}); END;
+      IF kod_k >= 300 THEN gGrNaz := CONCAT(gGrNaz, {"Ugl G" + (kod_k - 300)}); END;
+    END;
+  END;
+  n_grp := SIZE(gGrKod);
+  IF n_grp < 1 THEN MSGBOX("Nema aktivnih grupa mjerenja!"); RETURN 0; END;
+  zagKoord := {}; FOR k FROM 1 TO br_pt DO zagKoord := CONCAT(zagKoord, {"x" + nazPt(k), "y" + nazPt(k)}); END;
+
+  Pcur := P0; iter := 0; prevDd := MAKEMAT(0, 2 * br_pt, 1); prevSx := MAKEMAT(0, 2 * br_pt, 1); imaPrev := 0;
+  WHILE 1 DO
+    rez := RijesiKorak2D(MatA, Pcur, MatO, br_pt, u_tot, prevDd, prevSx, imaPrev);
+    S0 := rez(1); ff7 := rez(2); Om := rez(3); max_dd := rez(4); max_ds := rez(5);
+    tr_qx := 0; FOR k FROM 1 TO 2 * br_pt DO tr_qx := tr_qx + gVceQX(k, k); END;
+    tab := 1; top_i := 1; max_vis := 7; WHILE GETKEY <> -1 DO END; next_it := 0;
+    WHILE 1 DO
+      RECT_P(0, 0, 319, 239, #FFFFFF, #FFFFFF);
+      RECT_P(0, 0, 319, 24, #1A365D, #1A365D);
+      IF imaPrev == 1 THEN
+        TEXTOUT_P("VCE 2D IT:" + iter + " s0=" + ROUND(S0, 3) + " dd=" + ROUND(max_dd * 1000, 2) + " ds=" + ROUND(max_ds * 1000, 2) + "mm", 4, 6, 1, #FFFFFF);
+      ELSE
+        TEXTOUT_P("VCE 2D IT:" + iter + " | s0=" + ROUND(S0, 3) + " | tr=" + ROUND(tr_qx, 5), 4, 6, 1, #FFFFFF);
+      END;
+      RECT_P(0, 25, 63, 44, #CBD5E0, #EDF2F7); RECT_P(64, 25, 127, 44, #CBD5E0, #EDF2F7);
+      RECT_P(128, 25, 191, 44, #CBD5E0, #EDF2F7); RECT_P(192, 25, 255, 44, #CBD5E0, #EDF2F7);
+      RECT_P(256, 25, 319, 44, #CBD5E0, #EDF2F7);
+      IF tab == 1 THEN RECT_P(0, 25, 63, 44, #1A365D, #2B6CB0); TEXTOUT_P("GRUPE", 12, 30, 1, #FFFFFF); ELSE TEXTOUT_P("GRUPE", 12, 30, 1, #1A202C); END;
+      IF tab == 2 THEN RECT_P(64, 25, 127, 44, #1A365D, #2B6CB0); TEXTOUT_P("MJER.", 76, 30, 1, #FFFFFF); ELSE TEXTOUT_P("MJER.", 76, 30, 1, #1A202C); END;
+      IF tab == 3 THEN RECT_P(128, 25, 191, 44, #1A365D, #2B6CB0); TEXTOUT_P("ELIPSE", 138, 30, 1, #FFFFFF); ELSE TEXTOUT_P("ELIPSE", 138, 30, 1, #1A202C); END;
+      IF tab == 4 THEN RECT_P(192, 25, 255, 44, #1A365D, #2B6CB0); TEXTOUT_P("RAZLK", 204, 30, 1, #FFFFFF); ELSE TEXTOUT_P("RAZLK", 204, 30, 1, #1A202C); END;
+      TEXTOUT_P("SKICA", 268, 30, 1, #9B2C2C);
+
+      IF tab == 1 THEN
+        RECT_P(0, 45, 319, 60, #E2E8F0, #E2E8F0); TEXTOUT_P("Grupa | vPv | Sum r | s0g^2 | Sig(st->nov)", 6, 48, 1, #1A365D);
+        FOR k FROM 0 TO max_vis - 1 DO
+          r_idx := top_i + k;
+          IF r_idx <= n_grp THEN
+            y_pos := 62 + k * 21;
+            IF gGrKod(r_idx) < 200 THEN s_jed := "mm"; ELSE s_jed := "''"; END;
+            TEXTOUT_P(gGrNaz(r_idx) + ": s02=" + ROUND(gVceGrp(r_idx, 3), 3) + " (vPv=" + ROUND(gVceGrp(r_idx, 1), 2) + ", r=" + ROUND(gVceGrp(r_idx, 2), 2) + ")", 6, y_pos, 1, #000000);
+            TEXTOUT_P("  Sig: " + ROUND(gVceGrp(r_idx, 4), 2) + " -> " + ROUND(gVceGrp(r_idx, 5), 2) + s_jed, 6, y_pos + 10, 1, #22543D);
+          END;
+        END;
+      END;
+      IF tab == 2 THEN
+        RECT_P(0, 45, 319, 60, #E2E8F0, #E2E8F0); TEXTOUT_P("Mjerenje | s_old->s_new | v | r", 6, 48, 1, #1A365D);
+        FOR k FROM 0 TO max_vis - 1 DO
+          r_idx := top_i + k;
+          IF r_idx <= red THEN
+            y_pos := 62 + k * 21;
+            IF gTipJDet(r_idx) < 200 THEN s_jed := "mm"; ELSE s_jed := "''"; END;
+            TEXTOUT_P(imenaObs(r_idx) + " s:" + ROUND(gVceObs(r_idx, 2), 2) + "->" + ROUND(gVceObs(r_idx, 3), 2) + s_jed, 6, y_pos, 1, #000000);
+            TEXTOUT_P("  v=" + ROUND(gVceObs(r_idx, 1), 2) + s_jed + "  r=" + ROUND(gVceObs(r_idx, 4), 2), 6, y_pos + 10, 1, #2B6CB0);
+          END;
+        END;
+      END;
+      IF tab == 3 THEN
+        RECT_P(0, 45, 319, 60, #E2E8F0, #E2E8F0); TEXTOUT_P("Tacka | A/B (mm) | Nagib | mp (mm)", 6, 48, 1, #1A365D);
+        FOR k FROM 0 TO max_vis - 1 DO
+          r_idx := top_i + k;
+          IF r_idx <= br_pt THEN
+            y_pos := 62 + k * 21;
+            TEXTOUT_P(nazPt(r_idx) + ": A=" + ROUND(gVceEl(r_idx, 1), 2) + " B=" + ROUND(gVceEl(r_idx, 2), 2) + "mm | Nag=" + ROUND(gVceEl(r_idx, 3), 1) + CHAR(176) + " mp=" + ROUND(gVceEl(r_idx, 4), 2), 6, y_pos + 4, 1, #000000);
+          END;
+        END;
+      END;
+      IF tab == 4 THEN
+        RECT_P(0, 45, 319, 60, #E2E8F0, #E2E8F0); TEXTOUT_P("Nepoz | d(m) | sx(m) | d_i-d_i-1 | sx_i-sx_i-1", 4, 48, 1, #1A365D);
+        r_koor := 2 * br_pt;
+        FOR k FROM 0 TO max_vis - 1 DO
+          r_idx := top_i + k;
+          IF r_idx <= r_koor THEN
+            y_pos := 62 + k * 21;
+            TEXTOUT_P(zagKoord(r_idx) + ": d=" + ROUND(gVceRaz(r_idx, 1), 4) + " sx=" + ROUND(gVceRaz(r_idx, 2), 4), 6, y_pos, 1, #000000);
+            IF imaPrev == 1 THEN
+              TEXTOUT_P("  dd=" + ROUND(gVceRaz(r_idx, 3), 4) + "  dsx=" + ROUND(gVceRaz(r_idx, 4), 4), 6, y_pos + 10, 1, #9B2C2C);
+            ELSE
+              TEXTOUT_P("  Razlike od Iter 1", 6, y_pos + 10, 1, #718096);
+            END;
+          END;
+        END;
+      END;
+
+      RECT_P(0, 212, 319, 239, #222222, #222222);
+      RECT_P(2, 214, 62, 237, #FFFFFF, #4A5568); TEXTOUT_P("^ / v", 14, 220, 2, #FFFFFF);
+      RECT_P(66, 214, 152, 237, #FFFFFF, #2B6CB0); TEXTOUT_P("EDITMAT", 80, 220, 2, #FFFFFF);
+      RECT_P(156, 214, 240, 237, #FFFFFF, #2F855A); TEXTOUT_P("+ITER DA", 164, 220, 2, #FFFFFF);
+      RECT_P(244, 214, 317, 237, #FFFFFF, #C53030); TEXTOUT_P("KRAJ NE", 252, 220, 2, #FFFFFF);
+
+      ev := WAIT(-1);
+      IF TYPE(ev) == 6 THEN
+        t_ev := ev(1);
+        IF t_ev == 0 OR t_ev == 3 THEN
+          mx := ev(2); my := ev(3);
+          IF my >= 25 AND my <= 44 THEN
+            IF mx < 64 THEN tab := 1; top_i := 1; END;
+            IF mx >= 64 AND mx < 128 THEN tab := 2; top_i := 1; END;
+            IF mx >= 128 AND mx < 192 THEN tab := 3; top_i := 1; END;
+            IF mx >= 192 AND mx < 256 THEN tab := 4; top_i := 1; END;
+            IF mx >= 256 THEN CrtajVceElipse2D(br_pt, nazPt, matYX, br_d_tot, gVceQX, S0, iter); END;
+          END;
+          IF my >= 212 THEN
+            IF mx < 32 AND top_i > 1 THEN top_i := top_i - 1; END;
+            IF mx >= 32 AND mx < 64 THEN
+              IF tab == 1 AND top_i + max_vis - 1 < n_grp THEN top_i := top_i + 1; END;
+              IF tab == 2 AND top_i + max_vis - 1 < red THEN top_i := top_i + 1; END;
+              IF tab == 3 AND top_i + max_vis - 1 < br_pt THEN top_i := top_i + 1; END;
+              IF tab == 4 AND top_i + max_vis - 1 < 2 * br_pt THEN top_i := top_i + 1; END;
+            END;
+            IF mx >= 64 AND mx < 154 THEN
+              izb_m := OtvoriVceMatrice2D(iter, imenaObs, nazPt, gGrNaz, zagKoord);
+              IF izb_m == 1 THEN next_it := 1; BREAK; END;
+            END;
+            IF mx >= 154 AND mx < 242 THEN next_it := 1; BREAK; END;
+            IF mx >= 242 THEN next_it := 0; BREAK; END;
+          END;
+        END;
+      ELSE
+        IF ev == 2 AND top_i > 1 THEN top_i := top_i - 1; END;
+        IF ev == 12 THEN
+          IF tab == 1 AND top_i + max_vis - 1 < n_grp THEN top_i := top_i + 1; END;
+          IF tab == 2 AND top_i + max_vis - 1 < red THEN top_i := top_i + 1; END;
+          IF tab == 3 AND top_i + max_vis - 1 < br_pt THEN top_i := top_i + 1; END;
+          IF tab == 4 AND top_i + max_vis - 1 < 2 * br_pt THEN top_i := top_i + 1; END;
+        END;
+        IF ev == 30 THEN next_it := 1; BREAK; END;
+        IF ev == 4 THEN next_it := 0; BREAK; END;
+      END;
+    END;
+    IF next_it == 0 THEN BREAK; END;
+    FOR k_el FROM 1 TO 2 * br_pt DO prevDd(k_el, 1) := gVceRaz(k_el, 1); prevSx(k_el, 1) := gVceRaz(k_el, 2); END;
+    imaPrev := 1; Pcur := gVcePnext; iter := iter + 1;
+  END;
+
+  izb_k := 2;
+  CHOOSE(izb_k, "Primijeniti VCE tezine na 2D izravnanje?", "1) DA - primijeni nove tezine (iter " + iter + ")", "2) NE - zadrzi prvobitne");
+  IF izb_k == 1 THEN
+    gVceAkt2D := 1; IF iter == 0 THEN gVceP2D := gVcePnext; ELSE gVceP2D := Pcur; END; RETURN 1;
+  END;
+  RETURN 0;
+END;
+
+Sekvencijalno2D(MatA, MatP, QX, Delta, VV, OM1, ff7, infoM, staniceOrij, naziviPt, matYX, zagKolone)
+BEGIN
+  LOCAL br_pt, red, n_st, kol, mod_s, n2, k;
+  LOCAL r, c, ok, rho, txt_l, listaRaw, listaInd;
+  LOCAL idx_r, dup, tip_n, mod_d, od_s, do_s, st_s;
+  LOCAL l_s, d_s, pt1, pt2, pt3, c_st, val;
+  LOCAL sig_v, a_mm, b_ppm, p_k, s_calc, nu1, nu2;
+  LOCAL dy12, dx12, s12_sq, a12, b12, dy23, dx23;
+  LOCAL s23_sq, a23, b23, A2, P2, Q2, w2;
+  LOCAL zag2, tip2, r2, Mmat, R2, dDelta, Dnew;
+  LOCAL dQx, Qnew, v2, dV1, Vnew, N1, u1;
+  LOCAL N2, u2, om1_tmp, om2_tmp, v1Pv1, v2Pv2, vPv;
+  LOCAL ff_new, s0_st, s0_nv, m_st, m_nv, alfa, chi_l;
+  LOCAL chi_h, g_stat, Q1, Qv1, dQv, Qv_new, Qv2;
+  LOCAL matDd, matKoord, matV1, matV2, matSd, matEl;
+  LOCAL qxx, qyy, qxy, disk, a_e, b_e, th_d;
+  LOCAL sr, sc, Qv1d, dQvd, Qvnd, Qv2d;
+  LOCAL sc1, sc2, q_dg, izb_p, sve, qv_st, qv_nv;
+
+  rho := 206264.806247;
+  br_pt := infoM(1); red := infoM(2) + infoM(3) + infoM(4);
+  n_st := infoM(5); kol := 2 * br_pt + n_st;
+  mod_s := 1;
+  CHOOSE(mod_s, "Sekvencijalno 2D izjednacenje",
+         "1) ODUZMI mjerenje (1 ili vise)",
+         "2) DODAJ mjerenje (1 ili vise)",
+         "3) Nazad");
+  IF mod_s == 0 OR mod_s == 3 THEN RETURN 0; END;
+
+  IF mod_s == 1 THEN
+    txt_l := "";
+    FOR k FROM 1 TO red DO
+      txt_l := txt_l + k + ":" + gImena(k);
+      IF k < red THEN txt_l := txt_l + CHAR(10); END;
+    END;
+    MSGBOX("Aktivna 2D mjerenja:" + CHAR(10) + txt_l);
+    listaRaw := {1};
+    ok := INPUT({listaRaw}, "Oduzmi 2D mjerenja (1.." + red + ")",
+                {"Indeksi u {} (npr. {9} ili {2,5}):"}, {"Brojevi redova iz liste"});
+    IF ok == 0 THEN RETURN 0; END;
+    listaRaw := ParsirajListu(listaRaw); listaInd := {};
+    FOR k FROM 1 TO SIZE(listaRaw) DO
+      idx_r := IP(listaRaw(k));
+      IF idx_r >= 1 AND idx_r <= red THEN
+        dup := 0;
+        FOR r FROM 1 TO SIZE(listaInd) DO IF listaInd(r) == idx_r THEN dup := 1; END; END;
+        IF dup == 0 THEN listaInd := CONCAT(listaInd, {idx_r}); END;
+      END;
+    END;
+    n2 := SIZE(listaInd);
+    IF n2 < 1 THEN MSGBOX("Nema ispravnih indeksa!"); RETURN 0; END;
+    IF n2 >= red THEN MSGBOX("Ne mozes oduzeti sva mjerenja!"); RETURN 0; END;
+    A2 := MAKEMAT(0, n2, kol); P2 := MAKEMAT(0, n2, n2);
+    Q2 := MAKEMAT(0, n2, n2); w2 := MAKEMAT(0, n2, 1);
+    zag2 := {}; tip2 := {};
+    FOR k FROM 1 TO n2 DO
+      idx_r := listaInd(k);
+      FOR c FROM 1 TO kol DO A2(k, c) := MatA(idx_r, c); END;
+      P2(k, k) := -1 * MatP(idx_r, idx_r);
+      Q2(k, k) := 1 / P2(k, k);
+      w2(k, 1) := Ww1(idx_r, 1);
+      zag2 := CONCAT(zag2, {"-" + gImena(idx_r)});
+      tip2 := CONCAT(tip2, {gTipJ(idx_r)});
+    END;
+    R2 := (-1 * P2) * ((-1 * Q2) - A2 * QX * TRN(A2));
+    IF ABS(DET(R2)) < 1E-10 THEN
+      MSGBOX("Greska: Oduzimanjem ovih mjerenja nastaje defekt mreze!");
+      RETURN 0;
+    END;
+    r2 := A2 * Delta + w2;
+    ff_new := ff7 - n2;
+  END;
+
+  IF mod_s == 2 THEN
+    n2 := 1;
+    ok := INPUT({n2}, "Dodaj 2D mjerenja", {"Broj novih mjerenja (n2):"}, {"1, 2, ..."});
+    IF ok == 0 OR n2 < 1 THEN RETURN 0; END;
+    n2 := IP(n2);
+    A2 := MAKEMAT(0, n2, kol); P2 := MAKEMAT(0, n2, n2);
+    Q2 := MAKEMAT(0, n2, n2); w2 := MAKEMAT(0, n2, 1);
+    zag2 := {}; tip2 := {};
+    FOR k FROM 1 TO n2 DO
+      tip_n := 1;
+      CHOOSE(tip_n, "Novo mjerenje " + k + " / " + n2,
+             "1) Duzina (Sig / PPM)", "2) Pravac (postojeca stanica)", "3) Ugao (St-L-D)");
+      IF tip_n == 0 THEN RETURN 0; END;
+      IF tip_n == 1 THEN
+        mod_d := 1;
+        CHOOSE(mod_d, "Tacnost nove duzine", "1) Sigma (m)", "2) PPM (a mm + b ppm)");
+        IF mod_d == 0 THEN RETURN 0; END;
+        od_s := naziviPt(1); do_s := naziviPt(2); val := 0;
+        IF mod_d == 1 THEN
+          sig_v := 0.005;
+          ok := INPUT({od_s, do_s, val, sig_v}, "Nova duzina +" + k,
+                      {"Od:", "Do:", "D (m) [0=pred-an.]:", "Sig (m):"}, {"1", "2", "0", "0.005"});
+          IF ok == 0 THEN RETURN 0; END;
+          IF sig_v <= 0 THEN sig_v := 0.005; END;
+          p_k := 1 / (sig_v^2);
+        ELSE
+          a_mm := 3; b_ppm := 3;
+          ok := INPUT({od_s, do_s, val, a_mm, b_ppm}, "Nova duzina PPM +" + k,
+                      {"Od:", "Do:", "D (m) [0=pred-an.]:", "a (mm):", "b (ppm):"}, {"1", "2", "0", "3", "3"});
+          IF ok == 0 THEN RETURN 0; END;
+          p_k := RacunajPpmTezinu(a_mm, b_ppm, val);
+        END;
+        pt1 := PtIndeks(od_s, naziviPt); pt2 := PtIndeks(do_s, naziviPt);
+        IF pt1 == 0 OR pt2 == 0 OR pt1 == pt2 THEN MSGBOX("Neispravne tacke!"); RETURN 0; END;
+        dx12 := matYX(pt2, 2) - matYX(pt1, 2); dy12 := matYX(pt2, 1) - matYX(pt1, 1);
+        s_calc := SQRT(dx12^2 + dy12^2);
+        IF val == 0 THEN val := s_calc; END;
+        A2(k, 2 * pt1 - 1) := -dx12 / s_calc; A2(k, 2 * pt1) := -dy12 / s_calc;
+        A2(k, 2 * pt2 - 1) :=  dx12 / s_calc; A2(k, 2 * pt2) :=  dy12 / s_calc;
+        w2(k, 1) := s_calc - val; P2(k, k) := p_k; Q2(k, k) := 1 / p_k;
+        zag2 := CONCAT(zag2, {"+D" + k + ":" + naziviPt(pt1) + "-" + naziviPt(pt2)});
+        tip2 := CONCAT(tip2, {1});
+      END;
+      IF tip_n == 2 THEN
+        IF n_st < 1 THEN MSGBOX("Nema postojecih stanica pravaca!"); RETURN 0; END;
+        st_s := naziviPt(IP(staniceOrij(1))); do_s := naziviPt(1); val := 0; sig_v := 3;
+        ok := INPUT({st_s, do_s, val, sig_v}, "Novi pravac +" + k,
+                    {"Stanica:", "Vizura:", "Pravac (° ' \"):", "Sig (''):"}, {"1", "2", "0", "3"});
+        IF ok == 0 THEN RETURN 0; END;
+        pt1 := PtIndeks(st_s, naziviPt); pt2 := PtIndeks(do_s, naziviPt);
+        IF pt1 == 0 OR pt2 == 0 OR pt1 == pt2 THEN MSGBOX("Neispravne tacke!"); RETURN 0; END;
+        c_st := 0; FOR r FROM 1 TO n_st DO IF IP(staniceOrij(r)) == pt1 THEN c_st := r; END; END;
+        IF c_st == 0 THEN MSGBOX("Stanica mora vec imati mjerenih pravaca!"); RETURN 0; END;
+        dy12 := matYX(pt2, 1) - matYX(pt1, 1); dx12 := matYX(pt2, 2) - matYX(pt1, 2);
+        s12_sq := dx12^2 + dy12^2; a12 := -dy12 / s12_sq; b12 := dx12 / s12_sq;
+        A2(k, 2 * pt1 - 1) := -a12; A2(k, 2 * pt1) := -b12;
+        A2(k, 2 * pt2 - 1) :=  a12; A2(k, 2 * pt2) :=  b12;
+        A2(k, 2 * br_pt + c_st) := -1;
+        nu1 := DirekcioniRad(matYX(pt1, 1), matYX(pt1, 2), matYX(pt2, 1), matYX(pt2, 2));
+        IF val == 0 THEN w2(k, 1) := 0; ELSE w2(k, 1) := NormalizujRad(nu1 - gOrij0(c_st) - val * PI / 180); END;
+        IF sig_v <= 0 THEN sig_v := 3; END;
+        p_k := (rho / sig_v)^2; P2(k, k) := p_k; Q2(k, k) := 1 / p_k;
+        zag2 := CONCAT(zag2, {"+P" + k + ":" + naziviPt(pt1) + "-" + naziviPt(pt2)});
+        tip2 := CONCAT(tip2, {2});
+      END;
+      IF tip_n == 3 THEN
+        st_s := naziviPt(1); l_s := naziviPt(2); d_s := naziviPt(3); val := 0; sig_v := 5;
+        ok := INPUT({st_s, l_s, d_s, val, sig_v}, "Novi ugao +" + k,
+                    {"Stanica:", "Lijevo:", "Desno:", "Ugao (° ' \"):", "Sig (''):"}, {"1", "2", "3", "0", "5"});
+        IF ok == 0 THEN RETURN 0; END;
+        pt2 := PtIndeks(st_s, naziviPt); pt1 := PtIndeks(l_s, naziviPt); pt3 := PtIndeks(d_s, naziviPt);
+        IF pt1 == 0 OR pt2 == 0 OR pt3 == 0 THEN MSGBOX("Neispravne tacke!"); RETURN 0; END;
+        dy12 := matYX(pt1, 1) - matYX(pt2, 1); dx12 := matYX(pt1, 2) - matYX(pt2, 2);
+        s12_sq := dx12^2 + dy12^2; a12 := -dy12 / s12_sq; b12 := dx12 / s12_sq;
+        dy23 := matYX(pt3, 1) - matYX(pt2, 1); dx23 := matYX(pt3, 2) - matYX(pt2, 2);
+        s23_sq := dx23^2 + dy23^2; a23 := -dy23 / s23_sq; b23 := dx23 / s23_sq;
+        A2(k, 2 * pt1 - 1) := -a12; A2(k, 2 * pt1) := -b12;
+        A2(k, 2 * pt2 - 1) :=  a12 - a23; A2(k, 2 * pt2) :=  b12 - b23;
+        A2(k, 2 * pt3 - 1) :=  a23; A2(k, 2 * pt3) :=  b23;
+        nu1 := DirekcioniRad(matYX(pt2, 1), matYX(pt2, 2), matYX(pt1, 1), matYX(pt1, 2));
+        nu2 := DirekcioniRad(matYX(pt2, 1), matYX(pt2, 2), matYX(pt3, 1), matYX(pt3, 2));
+        IF val == 0 THEN w2(k, 1) := 0; ELSE w2(k, 1) := NormalizujRad((nu2 - nu1) - val * PI / 180); END;
+        IF sig_v <= 0 THEN sig_v := 5; END;
+        p_k := (rho / sig_v)^2; P2(k, k) := p_k; Q2(k, k) := 1 / p_k;
+        zag2 := CONCAT(zag2, {"+U" + k + ":" + naziviPt(pt2) + "(" + naziviPt(pt1) + "-" + naziviPt(pt3) + ")"});
+        tip2 := CONCAT(tip2, {2});
+      END;
+    END;
+    r2 := A2 * Delta + w2;
+    ff_new := ff7 + n2;
+  END;
+
+  N1 := TRN(MatA) * MatP * MatA; u1 := TRN(MatA) * MatP * Ww1;
+  N2 := TRN(A2) * P2 * A2; u2 := TRN(A2) * P2 * w2;
+  Mmat := inv(Q2 + A2 * QX * TRN(A2));
+  dDelta := -1 * QX * TRN(A2) * Mmat * r2;
+  Dnew := Delta + dDelta;
+  v2 := Q2 * Mmat * r2;
+  dV1 := MatA * dDelta;
+  Vnew := VV + dV1;
+  om1_tmp := REDIM(TRN(Vnew) * MatP * Vnew, 1); v1Pv1 := om1_tmp(1);
+  om2_tmp := REDIM(TRN(v2) * P2 * v2, 1); v2Pv2 := om2_tmp(1);
+  vPv := v1Pv1 + v2Pv2;
+  IF vPv < 0 THEN vPv := 0; END;
+  IF ff7 > 0 THEN s0_st := SQRT(OM1 / ff7); ELSE s0_st := 0; END;
+  IF ff_new > 0 THEN s0_nv := SQRT(vPv / ff_new); ELSE s0_nv := 0; END;
+  IF s0_st > 0 THEN m_st := s0_st; ELSE m_st := 1; END;
+  IF s0_nv > 0 THEN m_nv := s0_nv; ELSE m_nv := 1; END;
+
+  alfa := 0.05;
+  IF ff_new > 0 THEN
+    chi_l := CHISQUARE_ICDF(ff_new, alfa / 2);
+    chi_h := CHISQUARE_ICDF(ff_new, 1 - alfa / 2);
+    IF vPv >= chi_l AND vPv <= chi_h THEN g_stat := "PROSAO"; ELSE g_stat := "PADA!"; END;
+  ELSE
+    chi_l := 0; chi_h := 0; g_stat := "f<=0";
+  END;
+
+  dQx := -1 * QX * TRN(A2) * Mmat * A2 * QX;
+  Qnew := QX + dQx;
+  Q1 := MAKEMAT(0, red, red);
+  FOR k FROM 1 TO red DO Q1(k, k) := 1 / MatP(k, k); END;
+  Qv1 := Q1 - MatA * QX * TRN(MatA);
+  dQv := MatA * QX * TRN(A2) * Mmat * A2 * QX * TRN(MatA);
+  Qv_new := Qv1 + dQv;
+  Qv2 := Q2 * Mmat * Q2;
+
+  matDd := MAKEMAT(0, kol, 3);
+  FOR k FROM 1 TO kol DO
+    matDd(k, 1) := Delta(k, 1); matDd(k, 2) := dDelta(k, 1); matDd(k, 3) := Dnew(k, 1);
+  END;
+
+  matKoord := MAKEMAT(0, br_pt, 6);
+  FOR k FROM 1 TO br_pt DO
+    matKoord(k, 1) := matYX(k, 1) + Dnew(2 * k, 1);
+    matKoord(k, 2) := matYX(k, 2) + Dnew(2 * k - 1, 1);
+    q_dg := QX(2 * k, 2 * k); IF q_dg < 0 THEN q_dg := 0; END;
+    matKoord(k, 3) := m_st * SQRT(q_dg) * 1000;
+    q_dg := Qnew(2 * k, 2 * k); IF q_dg < 0 THEN q_dg := 0; END;
+    matKoord(k, 4) := m_nv * SQRT(q_dg) * 1000;
+    q_dg := QX(2 * k - 1, 2 * k - 1); IF q_dg < 0 THEN q_dg := 0; END;
+    matKoord(k, 5) := m_st * SQRT(q_dg) * 1000;
+    q_dg := Qnew(2 * k - 1, 2 * k - 1); IF q_dg < 0 THEN q_dg := 0; END;
+    matKoord(k, 6) := m_nv * SQRT(q_dg) * 1000;
+  END;
+
+  matV1 := MAKEMAT(0, red, 7);
+  FOR k FROM 1 TO red DO
+    IF gTipJ(k) == 1 THEN sc1 := 1000; ELSE sc1 := rho; END;
+    matV1(k, 1) := VV(k, 1) * sc1;
+    matV1(k, 2) := dV1(k, 1) * sc1;
+    matV1(k, 3) := Vnew(k, 1) * sc1;
+    qv_st := Qv1(k, k); IF qv_st < 0 THEN qv_st := 0; END;
+    qv_nv := Qv_new(k, k); IF qv_nv < 0 THEN qv_nv := 0; END;
+    IF gTipJ(k) == 1 THEN sc2 := 1; ELSE sc2 := rho; END;
+    matV1(k, 4) := SQRT(qv_st) * sc2;
+    matV1(k, 5) := SQRT(qv_nv) * sc2;
+    matV1(k, 6) := MatP(k, k) * qv_st;
+    matV1(k, 7) := MatP(k, k) * qv_nv;
+  END;
+
+  matV2 := MAKEMAT(0, n2, 4);
+  FOR k FROM 1 TO n2 DO
+    IF tip2(k) == 1 THEN sc1 := 1000; sc2 := 1; ELSE sc1 := rho; sc2 := rho; END;
+    matV2(k, 1) := w2(k, 1) * sc1;
+    matV2(k, 2) := r2(k, 1) * sc1;
+    matV2(k, 3) := v2(k, 1) * sc1;
+    q_dg := Qv2(k, k); IF q_dg < 0 THEN q_dg := 0; END;
+    matV2(k, 4) := SQRT(q_dg) * sc2;
+  END;
+
+  matSd := MAKEMAT(0, kol, 3);
+  FOR k FROM 1 TO kol DO
+    q_dg := QX(k, k); IF q_dg < 0 THEN q_dg := 0; END;
+    matSd(k, 1) := SQRT(q_dg) * 1000;
+    q_dg := Qnew(k, k); IF q_dg < 0 THEN q_dg := 0; END;
+    matSd(k, 2) := SQRT(q_dg) * 1000;
+    matSd(k, 3) := matSd(k, 1) - matSd(k, 2);
+  END;
+
+  matEl := MAKEMAT(0, br_pt, 6);
+  FOR k FROM 1 TO br_pt DO
+    qxx := QX(2 * k - 1, 2 * k - 1); qyy := QX(2 * k, 2 * k); qxy := QX(2 * k - 1, 2 * k);
+    disk := SQRT((qxx - qyy)^2 + 4 * qxy^2);
+    a_e := m_st * SQRT(ABS(qxx + qyy + disk) / 2) * 1000;
+    b_e := m_st * SQRT(ABS(qxx + qyy - disk) / 2) * 1000;
+    IF ABS(qxx - qyy) < 1E-14 AND ABS(qxy) < 1E-14 THEN th_d := 0; ELSE th_d := 0.5 * DirekcioniRad(0, 0, 2 * qxy, qxx - qyy) * 180 / PI; END;
+    IF th_d < 0 THEN th_d := th_d + 180; END;
+    IF th_d >= 180 THEN th_d := th_d - 180; END;
+    matEl(k, 1) := a_e; matEl(k, 2) := b_e; matEl(k, 3) := th_d;
+    qxx := Qnew(2 * k - 1, 2 * k - 1); qyy := Qnew(2 * k, 2 * k); qxy := Qnew(2 * k - 1, 2 * k);
+    disk := SQRT((qxx - qyy)^2 + 4 * qxy^2);
+    a_e := m_nv * SQRT(ABS(qxx + qyy + disk) / 2) * 1000;
+    b_e := m_nv * SQRT(ABS(qxx + qyy - disk) / 2) * 1000;
+    IF ABS(qxx - qyy) < 1E-14 AND ABS(qxy) < 1E-14 THEN th_d := 0; ELSE th_d := 0.5 * DirekcioniRad(0, 0, 2 * qxy, qxx - qyy) * 180 / PI; END;
+    IF th_d < 0 THEN th_d := th_d + 180; END;
+    IF th_d >= 180 THEN th_d := th_d - 180; END;
+    matEl(k, 4) := a_e; matEl(k, 5) := b_e; matEl(k, 6) := th_d;
+  END;
+
+  Qv1d := MAKEMAT(0, red, red); dQvd := MAKEMAT(0, red, red); Qvnd := MAKEMAT(0, red, red);
+  FOR r FROM 1 TO red DO
+    IF gTipJ(r) == 1 THEN sr := 1; ELSE sr := rho; END;
+    FOR c FROM 1 TO red DO
+      IF gTipJ(c) == 1 THEN sc := 1; ELSE sc := rho; END;
+      Qv1d(r, c) := Qv1(r, c) * sr * sc;
+      dQvd(r, c) := dQv(r, c) * sr * sc;
+      Qvnd(r, c) := Qv_new(r, c) * sr * sc;
+    END;
+  END;
+  Qv2d := MAKEMAT(0, n2, n2);
+  FOR r FROM 1 TO n2 DO
+    IF tip2(r) == 1 THEN sr := 1; ELSE sr := rho; END;
+    FOR c FROM 1 TO n2 DO
+      IF tip2(c) == 1 THEN sc := 1; ELSE sc := rho; END;
+      Qv2d(r, c) := Qv2(r, c) * sr * sc;
+    END;
+  END;
+
+  izb_p := 1;
+  WHILE izb_p <> 0 AND izb_p <> 11 DO
+    CHOOSE(izb_p, "Sekv. 2D (" + IFTE(mod_s == 1, "-", "+") + n2 + ") s0=" + ROUND(s0_nv, 3),
+           "1) Sazetak + Globalni test",
+           "2) A2, w2, P2 (sa predznakom)",
+           "3) N1, u1, N2, u2",
+           "4) Matrica M",
+           "5) delta', dDelta, delta + Koord",
+           "6) v1', dv1, v1 + v2",
+           "7) Qx', dQx, Qx + Poboljsanja",
+           "8) Elipse gresaka (prije/poslije)",
+           "9) Qv', dQv, Qv, Qv2 + (sv, r)",
+           "10) Prikazi SVE redom",
+           "11) Nazad");
+    sve := 0; IF izb_p == 10 THEN sve := 1; END;
+    IF izb_p == 1 OR sve == 1 THEN
+      MSGBOX("SEKV. 2D (" + IFTE(mod_s == 1, "ODUZETO ", "DODATO ") + n2 + ")" + CHAR(10) +
+             "f: " + ff7 + " -> " + ff_new + CHAR(10) +
+             "v1TPv1 = " + ROUND(v1Pv1, 3) + CHAR(10) +
+             "v2TPv2 = " + ROUND(v2Pv2, 3) + CHAR(10) +
+             "vTPv   = " + ROUND(vPv, 3) + CHAR(10) +
+             "s0: " + ROUND(s0_st, 3) + " -> " + ROUND(s0_nv, 3) + CHAR(10) +
+             "Globalni (a=0.05): " + ROUND(chi_l, 2) + " < " + g_stat + " < " + ROUND(chi_h, 2));
+    END;
+    IF izb_p == 2 OR sve == 1 THEN
+      EDITMAT(A2, {"A2 (n2 x u)", zag2, zagKolone});
+      EDITMAT(w2, {"w2 [m / rad]", zag2, {"w2"}});
+      EDITMAT(P2, {"P2 (sa predznakom)", zag2, zag2});
+    END;
+    IF izb_p == 3 OR sve == 1 THEN
+      EDITMAT(N1, {"N1 = A1^T*P1*A1", zagKolone, zagKolone});
+      EDITMAT(u1, {"u1 = A1^T*P1*w1", zagKolone, {"u1"}});
+      EDITMAT(N2, {"N2 = A2^T*P2*A2", zagKolone, zagKolone});
+      EDITMAT(u2, {"u2 = A2^T*P2*w2", zagKolone, {"u2"}});
+    END;
+    IF izb_p == 4 OR sve == 1 THEN
+      EDITMAT(Mmat, {"M = (Q2 + A2*Qx'*A2^T)^-1", zag2, zag2});
+    END;
+    IF izb_p == 5 OR sve == 1 THEN
+      EDITMAT(matDd, {"Korekcije delta [m / rad]", zagKolone, {"d'", "dd", "d_novo"}});
+      EDITMAT(matKoord, {"Def. koord & mY/mX [mm]", naziviPt, {"Y_nv", "X_nv", "mY_st", "mY_nv", "mX_st", "mX_nv"}});
+    END;
+    IF izb_p == 6 OR sve == 1 THEN
+      EDITMAT(matV1, {"v1, sv, r [mm / '']", gImena, {"v'", "dv", "v1", "sv_st", "sv_nv", "r_st", "r_nv"}});
+      EDITMAT(matV2, {"v2 [mm / '']", zag2, {"w2", "r2", "v2", "sv2"}});
+    END;
+    IF izb_p == 7 OR sve == 1 THEN
+      EDITMAT(QX, {"Qx' (prije)", zagKolone, zagKolone});
+      EDITMAT(dQx, {"dQx = -Qx'*A2^T*M*A2*Qx'", zagKolone, zagKolone});
+      EDITMAT(Qnew, {"Qx = Qx' + dQx", zagKolone, zagKolone});
+      EDITMAT(matSd, {"sqrt(diag Qx) [mm]", zagKolone, {"st(mm)", "nv(mm)", "pob."}});
+    END;
+    IF izb_p == 8 OR sve == 1 THEN
+      EDITMAT(matEl, {"Elipse [mm, deg] St -> Nv", naziviPt, {"A_st", "B_st", "Th_st", "A_nv", "B_nv", "Th_nv"}});
+    END;
+    IF izb_p == 9 OR sve == 1 THEN
+      EDITMAT(Qv1d, {"Qv' [m^2 / ''^2]", gImena, gImena});
+      EDITMAT(dQvd, {"dQv [m^2 / ''^2]", gImena, gImena});
+      EDITMAT(Qvnd, {"Qv = Qv' + dQv", gImena, gImena});
+      EDITMAT(Qv2d, {"Qv2 = Q2*M*Q2", zag2, zag2});
+    END;
+  END;
+  RETURN 1;
+END;
+
+RijesiDatum2D(MatA, MatP, MatO, infoM, staniceOrij, naziviPt, matYX, zagKolone)
+BEGIN
+  LOCAL br_pt, br_d, br_p, br_u, n_st, br_d_tot, red;
+  LOCAL kolona, d_def, izborD, ListaFiksnih, num_fixed, k, j;
+  LOCAL i, Amin, c_novi, is_fixed, NN, UU, NN_red;
+  LOCAL UU_red, QX_red, Delta_red, QX, Delta, VV, r1;
+  LOCAL r2, d_chk, yG, xG, dy_i, dx_i, g_col;
+  LOCAL MatG, m_g1, E_mat, D_mat, N_ext_p, m_d1, ff7;
+  LOCAL Omega, OM1, VF, S0, VV_prikaz, WW_prikaz, trag_qx;
+  LOCAL testAG, opisPrisile, mapaTxt, zagG, tipMrez, zagP, izb_r;
+  LOCAL opcijaPoslije, o0_deg, o_izr, vce_ret, parRel, n_izb;
+
+  br_pt := infoM(1); br_d := infoM(2); br_p := infoM(3);
+  br_u := infoM(4); n_st := infoM(5); br_d_tot := infoM(6);
+  red := br_d + br_p + br_u; kolona := 2 * br_pt + n_st;
+  IF br_d == 0 THEN d_def := 4; tipMrez := 3; ELSE d_def := 3; tipMrez := 1; END;
+  NN := TRN(MatA) * MatP * MatA; UU := TRN(MatA) * MatP * MatO;
+
+  IF TYPE(gVceAkt2D) == 0 THEN gVceAkt2D := 0; END;
+  IF gVceAkt2D == 1 THEN
+    izborD := gTipDat2D; ListaFiksnih := gFiks2D; tipMrez := gTipMrez2D;
+  ELSE
+    CHOOSE(izborD, "Izbor datuma (defekt d=" + d_def + ")",
+           "1) Minimalna prisila (k = " + d_def + ")", "2) Potpuna prisila (k > " + d_def + ")",
+           "3) Slobodna mreza (puni trag)", "4) Parcijalni trag (odabrane kolone)");
+    IF izborD == 0 THEN RETURN 0; END;
+  END;
+
+  IF izborD == 1 OR izborD == 2 THEN
+    IF gVceAkt2D == 0 THEN
+      mapaTxt := "Kolone u A (1.." + kolona + ") [x, y]:" + CHAR(10);
+      FOR i FROM 1 TO br_pt DO mapaTxt := mapaTxt + (2 * i - 1) + ":x" + naziviPt(i) + " " + (2 * i) + ":y" + naziviPt(i) + CHAR(10); END;
+      IF n_st > 0 THEN
+        FOR k FROM 1 TO n_st DO mapaTxt := mapaTxt + (2 * br_pt + k) + ":o_" + naziviPt(IP(staniceOrij(k))) + " "; END;
+        mapaTxt := mapaTxt + CHAR(10);
+      END;
+      MSGBOX(mapaTxt);
+      IF izborD == 1 THEN
+        IF d_def == 3 THEN ListaFiksnih := {1, 2, 4}; ELSE ListaFiksnih := {1, 2, 3, 4}; END;
+        INPUT(ListaFiksnih, "Minimalna prisila (tacno " + d_def + " kolone)", "Unesi " + d_def + " kolone u {}:");
+      ELSE
+        ListaFiksnih := {1, 2, 3, 4};
+        INPUT(ListaFiksnih, "Potpuna prisila (vise od " + d_def + ")", "Unesi fiksne kolone u {}:");
+      END;
+      ListaFiksnih := ParsirajListu(ListaFiksnih);
+    END;
+    num_fixed := SIZE(ListaFiksnih);
+    FOR k FROM 1 TO num_fixed DO
+      IF ListaFiksnih(k) < 1 OR ListaFiksnih(k) > kolona THEN MSGBOX("Kolona " + ListaFiksnih(k) + " ne postoji."); RETURN 0; END;
+    END;
+    IF num_fixed < d_def THEN MSGBOX("Nedovoljno fiksnih kolona!"); RETURN 0; END;
+    IF izborD == 1 AND num_fixed <> d_def THEN MSGBOX("Mora biti tacno " + d_def + " kolone!"); RETURN 0; END;
+    IF num_fixed == d_def THEN opisPrisile := "MINIMALNA PRISILA (k=" + num_fixed + ")"; ELSE opisPrisile := "POTPUNA PRISILA (k=" + num_fixed + ")"; END;
+    gTipDat2D := izborD; gFiks2D := ListaFiksnih; gTipMrez2D := tipMrez;
+    ff7 := red - kolona + num_fixed;
+    Amin := MAKEMAT(0, red, kolona - num_fixed); c_novi := 1;
+    FOR j FROM 1 TO kolona DO
+      is_fixed := 0; FOR k FROM 1 TO num_fixed DO IF j == ListaFiksnih(k) THEN is_fixed := 1; END; END;
+      IF is_fixed == 0 THEN FOR i FROM 1 TO red DO Amin(i, c_novi) := MatA(i, j); END; c_novi := c_novi + 1; END;
+    END;
+    NN_red := TRN(Amin) * MatP * Amin; UU_red := TRN(Amin) * MatP * MatO;
+    QX_red := inv(NN_red); Delta_red := -1 * QX_red * UU_red;
+    QX := MAKEMAT(0, kolona, kolona); Delta := MAKEMAT(0, kolona, 1); c_novi := 1;
+    FOR j FROM 1 TO kolona DO
+      is_fixed := 0; FOR k FROM 1 TO num_fixed DO IF j == ListaFiksnih(k) THEN is_fixed := 1; END; END;
+      IF is_fixed == 0 THEN
+        Delta(j, 1) := Delta_red(c_novi, 1); r2 := 1;
+        FOR i FROM 1 TO kolona DO
+          d_chk := 0; FOR k FROM 1 TO num_fixed DO IF i == ListaFiksnih(k) THEN d_chk := 1; END; END;
+          IF d_chk == 0 THEN QX(i, j) := QX_red(r2, c_novi); r2 := r2 + 1; END;
+        END;
+        c_novi := c_novi + 1;
+      END;
+    END;
+    VV := Amin * Delta_red + MatO;
+  END;
+
+  IF izborD == 3 OR izborD == 4 THEN
+    IF gVceAkt2D == 0 THEN
+      CHOOSE(tipMrez, "Tip 2D mreze (defekt d)",
+             "1) Uglovi/pravci + duzine (d=3)", "2) Translacija + mjerilo (d=3)",
+             "3) Samo uglovi/pravci (d=4)", "4) Samo translacija (d=2)");
+      IF tipMrez == 0 THEN RETURN 0; END;
+    END;
+    IF tipMrez == 4 THEN g_col := 2; END;
+    IF tipMrez == 1 OR tipMrez == 2 THEN g_col := 3; END;
+    IF tipMrez == 3 THEN g_col := 4; END;
+    d_def := g_col; opisPrisile := "SLOBODNA MREZA (d=" + d_def + ")";
+    yG := 0; xG := 0;
+    FOR i FROM 1 TO br_pt DO yG := yG + matYX(i, 1); xG := xG + matYX(i, 2); END;
+    yG := yG / br_pt; xG := xG / br_pt;
+    MatG := MAKEMAT(0, kolona, g_col);
+    FOR i FROM 1 TO br_pt DO
+      r1 := 2 * i - 1; r2 := 2 * i; dx_i := matYX(i, 2) - xG; dy_i := matYX(i, 1) - yG;
+      MatG(r1, 1) := 1; MatG(r2, 2) := 1;
+      IF tipMrez == 1 THEN MatG(r1, 3) := dy_i; MatG(r2, 3) := -dx_i; END;
+      IF tipMrez == 2 THEN MatG(r1, 3) := dx_i; MatG(r2, 3) := dy_i; END;
+      IF tipMrez == 3 THEN MatG(r1, 3) := dy_i; MatG(r2, 3) := -dx_i; MatG(r1, 4) := dx_i; MatG(r2, 4) := dy_i; END;
+    END;
+    IF n_st > 0 AND (tipMrez == 1 OR tipMrez == 3) THEN FOR k FROM 1 TO n_st DO MatG(2 * br_pt + k, 3) := -1; END; END;
+    IF gVceAkt2D == 0 THEN
+      testAG := MAX(ABS(MatA * MatG));
+      IF testAG > 1E-3 THEN MSGBOX("Upozorenje: MAX(|A*G|) = " + testAG); END;
+    END;
+    ff7 := red - kolona + d_def;
+    IF izborD == 3 THEN
+      ListaFiksnih := {}; m_g1 := inv(NN + MatG * TRN(MatG)); QX := m_g1 * NN * m_g1;
+    END;
+    IF izborD == 4 THEN
+      opisPrisile := "PARCIJALNI TRAG (d=" + d_def + ")";
+      IF gVceAkt2D == 0 THEN
+        ListaFiksnih := {1, 2, 3, 4};
+        INPUT(ListaFiksnih, "Datumske kolone", "Unesi kolone u viticastim (npr. {1,2,3,4}):");
+        ListaFiksnih := ParsirajListu(ListaFiksnih);
+      END;
+      num_fixed := SIZE(ListaFiksnih); E_mat := MAKEMAT(0, kolona, kolona);
+      FOR k FROM 1 TO num_fixed DO j := ListaFiksnih(k); IF j >= 1 AND j <= kolona THEN E_mat(j, j) := 1; END; END;
+      D_mat := E_mat * MatG; N_ext_p := NN + D_mat * TRN(D_mat); m_d1 := inv(N_ext_p); QX := m_d1 * NN * m_d1;
+    END;
+    gTipDat2D := izborD; gFiks2D := ListaFiksnih; gMatG2D := MatG; gTipMrez2D := tipMrez;
+    Delta := -1 * QX * UU; VV := MatA * Delta + MatO;
+  END;
+
+  KoorIzr := matYX;
+  FOR i FROM 1 TO br_pt DO
+    r1 := 2 * i - 1; r2 := 2 * i;
+    KoorIzr(i, 1) := matYX(i, 1) + Delta(r2, 1); KoorIzr(i, 2) := matYX(i, 2) + Delta(r1, 1);
+  END;
+  WW_prikaz := MAKEMAT(0, red, 2); VV_prikaz := MAKEMAT(0, red, 2);
+  FOR i FROM 1 TO red DO
+    WW_prikaz(i, 1) := MatO(i, 1); VV_prikaz(i, 1) := VV(i, 1);
+    IF gTipJ(i) == 1 THEN
+      WW_prikaz(i, 2) := MatO(i, 1) * 1000; VV_prikaz(i, 2) := VV(i, 1) * 1000;
+    ELSE
+      WW_prikaz(i, 2) := MatO(i, 1) * 206264.806247; VV_prikaz(i, 2) := VV(i, 1) * 206264.806247;
+    END;
+  END;
+
+  Omega := TRN(VV) * MatP * VV; OM1 := REDIM(Omega, 1);
+  IF ff7 <= 0 THEN MSGBOX("Stepeni slobode f = " + ff7); VF := 0; S0 := 0; ELSE VF := OM1(1) / ff7; S0 := SQRT(VF); END;
+  trag_qx := 0; FOR j FROM 1 TO 2 * br_pt DO trag_qx := trag_qx + QX(j, j); END;
+  Qx1 := QX; Dd1 := Delta; Vv1 := VV; ss0 := S0; Pp1 := MatP; Ww1 := MatO;
+  ZadS0 := S0; ZadF := ff7; ZadOm := OM1(1);
+
+  opcijaPoslije := 1;
+  WHILE opcijaPoslije <> 0 AND opcijaPoslije <> 10 DO
+    IF TYPE(gIzbParovi) <> 6 THEN gIzbParovi := {}; END;
+    n_izb := SIZE(gIzbParovi);
+    CHOOSE(opcijaPoslije, "Rezultati 2D (s0=" + ROUND(S0, 3) + ", f=" + ff7 + ")",
+           "1) Globalni i Lokalni test (Pope/Baarda)",
+           "2) Elipse gresaka (A, B, nagib)",
+           "3) Relativne elipse (izb:" + n_izb + ")",
+           "4) Skica mreze + elipse (Aps/Rel)",
+           "5) Procjena varijans komponenti (VCE)",
+           "6) Izvjestaj 2D (UI pregled)",
+           "7) Matrice (A, P, w, Qx, Delta, v, Koord)",
+           "8) Orijentacioni uglovi (o0 / o)",
+           "9) Sekvencijalno 2D (+/- mjerenje)",
+           "10) Izlaz iz pregleda");
+    IF opcijaPoslije == 1 THEN
+      izb_r := GlobalniLokalniTest(MatA, MatP, QX, VV, S0, ff7, gImena, gTipJ);
+      IF izb_r > 0 THEN RETURN izb_r; END;
+    END;
+    IF opcijaPoslije == 2 THEN PrikaziElipseGresaka(QX, S0, br_pt, naziviPt); END;
+    IF opcijaPoslije == 3 THEN
+      parRel := IzaberiParoveRel(br_pt, naziviPt, br_d_tot, gMatD, gAktD);
+      IF SIZE(parRel) > 0 THEN PrikaziRelElipse(QX, S0, ff7, br_pt, naziviPt, parRel); END;
+    END;
+    IF opcijaPoslije == 4 THEN
+      SkicaMrezeElipse(br_pt, naziviPt, KoorIzr, br_d_tot, gMatD, QX, S0, gAktD, ff7);
+    END;
+    IF opcijaPoslije == 5 THEN
+      vce_ret := ProcjenaVarijans2D(MatA, MatP, MatO, infoM, naziviPt, KoorIzr, zagKolone, br_d_tot, gImena);
+      IF vce_ret == 1 THEN RETURN -1; END;
+    END;
+    IF opcijaPoslije == 6 THEN Izvjestaj2D_UI(opisPrisile, red, kolona, ff7, OM1(1), S0, trag_qx, KoorIzr, naziviPt, br_pt); END;
+    IF opcijaPoslije == 7 THEN
+      zagP := gImena;
+      EDITMAT(MatA, {"Matrica A (n x u)", gImena, zagKolone});
+      EDITMAT(MatP, {"Matrica tezina P", zagP, zagP});
+      EDITMAT(WW_prikaz, {"w [m|rad / mm|'']", gImena, {"m/rad", "mm/''"}});
+      IF izborD == 3 OR izborD == 4 THEN
+        IF tipMrez == 4 THEN zagG := {"tx", "ty"}; END;
+        IF tipMrez == 1 THEN zagG := {"tx", "ty", "rot"}; END;
+        IF tipMrez == 2 THEN zagG := {"tx", "ty", "mjer"}; END;
+        IF tipMrez == 3 THEN zagG := {"tx", "ty", "rot", "mjer"}; END;
+        EDITMAT(MatG, {"Matrica G (u x d)", zagKolone, zagG});
+      END;
+      EDITMAT(QX, {"Qx - kofaktorska", zagKolone, zagKolone});
+      EDITMAT(Delta, {"Delta [dx, dy, do]", zagKolone, {"Delta"}});
+      EDITMAT(VV_prikaz, {"v [m|rad / mm|'']", gImena, {"m/rad", "mm/''"}});
+      EDITMAT(KoorIzr, {"Izravnate koordinate", naziviPt, {"Y (E)", "X (N)"}});
+    END;
+    IF opcijaPoslije == 8 THEN
+      IF n_st > 0 THEN
+        izb_r := "";
+        FOR k FROM 1 TO n_st DO
+          o0_deg := NormalizujRad(gOrij0(k)) * 180 / PI; IF o0_deg < 0 THEN o0_deg := o0_deg + 360; END;
+          o_izr := NormalizujRad(gOrij0(k) + Delta(2 * br_pt + k, 1)) * 180 / PI; IF o_izr < 0 THEN o_izr := o_izr + 360; END;
+          izb_r := izb_r + "St." + naziviPt(IP(staniceOrij(k))) + ": o0=" + DegUDMS(o0_deg) + " | o=" + DegUDMS(o_izr) + CHAR(10);
+        END;
+        MSGBOX(izb_r);
+      ELSE
+        MSGBOX("Nema mjerenih pravaca.");
+      END;
+    END;
+    IF opcijaPoslije == 9 THEN
+      Sekvencijalno2D(MatA, MatP, QX, Delta, VV, OM1(1), ff7, infoM, staniceOrij, naziviPt, matYX, zagKolone);
+    END;
+  END;
+  RETURN 0;
+END;
+
+EXPORT Mreza2D_Komplet()
+BEGIN
+  LOCAL izbor, br_pt, br_d, br_p, br_u, i, r;
+  LOCAL akc, ok, ozn, yy, xx, od, do_pt;
+  LOCAL st_pt, vz_pt, l_pt, d_pt, val, sig, i1;
+  LOCAL i2, i3, naziviPt, matYX, matD, matP, matU;
+  LOCAL n_obs, idx_obs, y1, x1, y2, x2, y3;
+  LOCAL x3, s_calc, nu1, nu2, beta_calc, w_d, sig_rad;
+  LOCAL p_val, vecW, diagP, sz, sig_val, chk_ppm, a_mm;
+  LOCAL b_ppm, dev_s, staniceOrij, n_st, st_idx, c_st, ima_st;
+  LOCAL matA, u_tot, dy12, dx12, s12_sq, a12, b12;
+  LOCAL dy23, dx23, s23_sq, a23, b23, zagKolone, mod_pos;
+  LOCAL naz_pos, tmp_br, orij0, imaOrij0, aktD, aktP, aktU;
+  LOCAL mapaTip, mapaRed, imenaObs, tipJed, rez_iz, b_da, b_pa;
+  LOCAL b_ua, k_skica, infoM, gr_id, mapaGrpKod, mod_d, cnt_g;
+
+  PostaviStepen(); mod_pos := 1;
+  IF Poslovi.BrojPoslova() > 0 THEN
+    CHOOSE(mod_pos, "Baza poslova 2D (" + Poslovi.BrojPoslova() + " sacuvano)",
+           "1) Kreiraj novi posao", "2) Ucitaj posao", "3) Obrisi posao", "4) Izlaz");
+    IF mod_pos == 0 OR mod_pos == 4 THEN RETURN 0; END;
+    IF mod_pos == 3 THEN Poslovi.ObrisiPosao(); mod_pos := 1; END;
+  END;
+  IF mod_pos == 2 THEN
+    tmp_br := Poslovi.OdaberiPosao(); IF SIZE(tmp_br) == 0 THEN RETURN 0; END;
+    naz_pos := tmp_br(1); naziviPt := tmp_br(3); matYX := tmp_br(4);
+    matD := tmp_br(5); matP := tmp_br(6); matU := tmp_br(7);
+    tmp_br := tmp_br(2);
+    br_pt := IP(tmp_br(1)); br_d := IP(tmp_br(2)); br_p := IP(tmp_br(3)); br_u := IP(tmp_br(4));
+    matD := ProsiriKoloneMat(matD, br_d, 8, 1);
+    matP := ProsiriKoloneMat(matP, br_p, 5, 1);
+    matU := ProsiriKoloneMat(matU, br_u, 6, 1);
+    chk_ppm := 0; a_mm := 3; b_ppm := 3;
+  ELSE
+    naz_pos := "Posao" + (Poslovi.BrojPoslova() + 1);
+    INPUT({naz_pos}, "Novi posao 2D", {"Naziv posla:"}, {"Npr. Zadatak2D"});
+    br_pt := 5; INPUT({br_pt}, "Inicijalizacija mreze", {"Broj tacaka:"}, {"Npr. 5"});
+    IF br_pt < 2 THEN RETURN 0; END;
+    naziviPt := {}; FOR i FROM 1 TO br_pt DO naziviPt := CONCAT(naziviPt, {STRING(i)}); END;
+    matYX := MAKEMAT(0, br_pt, 2); matD := [[0]]; matP := [[0]]; matU := [[0]];
+    br_d := 0; br_p := 0; br_u := 0; chk_ppm := 0; a_mm := 3; b_ppm := 3;
+  END;
+
+  izbor := 1;
+  WHILE izbor <> 0 AND izbor <> 6 AND izbor <> 8 DO
+    CHOOSE(izbor, "Mreza 2D (" + naz_pos + ")",
+           "1) Tacke i koordinate (" + br_pt + ")",
+           "2) Duzine [G1..G98, Sig/PPM] (" + br_d + ")",
+           "3) Pravci [G1..G98, Sig''] (" + br_p + ")",
+           "4) Uglovi [G1..G98, Sig''] (" + br_u + ")",
+           "5) Pregled svih mjerenja",
+           "6) Izravnanje + VCE + Testovi",
+           "7) Spasi u program Poslovi",
+           "8) Izlaz iz programa");
+
+    IF izbor == 1 THEN
+      i := 1;
+      WHILE i >= 1 AND i <= br_pt DO
+        RECT_P(0, 0, 319, 211, #FFFFFF, #FFFFFF); RECT_P(0, 0, 319, 32, #1A365D, #1A365D);
+        TEXTOUT_P("TACKA " + i + " OD " + br_pt, 10, 9, 3, #FFFFFF);
+        TEXTOUT_P("Oznaka tacke:  " + naziviPt(i), 16, 52, 4, #000000);
+        TEXTOUT_P("Y (Easting):   " + matYX(i, 1) + " m", 16, 88, 3, #1A365D);
+        TEXTOUT_P("X (Northing):  " + matYX(i, 2) + " m", 16, 118, 3, #1A365D);
+        IF i > 1 THEN CrtajTrakuDugmadi(1); ELSE CrtajTrakuDugmadi(0); END;
+        akc := CekajTouchAkciju();
+        IF akc == 1 AND i > 1 THEN i := i - 1; END;
+        IF akc == 3 THEN i := i + 1; END;
+        IF akc == 4 THEN BREAK; END;
+        IF akc == 2 THEN
+          ozn := naziviPt(i); yy := matYX(i, 1); xx := matYX(i, 2);
+          ok := INPUT({ozn, yy, xx}, "Tacka " + i + " / " + br_pt, {"Oznaka:", "Y (Easting):", "X (Northing):"}, {"1", "0.000", "0.000"});
+          IF ok == 1 THEN naziviPt(i) := ozn; matYX(i, 1) := yy; matYX(i, 2) := xx; END;
+        END;
+      END;
+    END;
+
+    IF izbor == 2 THEN
+      mod_d := 1;
+      CHOOSE(mod_d, "Duzine (" + br_d + ")",
+             "1) Unos / izmjena duzina",
+             "2) Zadaj Sig (m) za grupu",
+             "3) Zadaj PPM (a,b) za grupu",
+             "4) Nazad");
+      IF mod_d == 1 THEN
+        ok := INPUT({br_d}, "Duzine", {"Broj mjerenih duzina:"}, {"0 ako nema"});
+        IF ok == 1 AND br_d > 0 THEN
+          chk_ppm := 2; CHOOSE(chk_ppm, "Tacnost duzina", "1) Sigma (Sig u m)", "2) PPM (a mm + b ppm)");
+          IF chk_ppm > 0 THEN
+            chk_ppm := chk_ppm - 1;
+            matD := ProsiriKoloneMat(matD, br_d, 8, 1); sz := SIZE(matD);
+            IF sz(1) <> br_d OR sz(2) <> 8 THEN
+              matD := MAKEMAT(0, br_d, 8);
+              FOR r FROM 1 TO br_d DO
+                matD(r, 1) := 1; matD(r, 2) := 2; matD(r, 5) := chk_ppm;
+                matD(r, 6) := a_mm; matD(r, 7) := b_ppm; matD(r, 8) := 1;
+                IF chk_ppm == 1 THEN matD(r, 4) := RacunajPpmTezinu(a_mm, b_ppm, 0); ELSE matD(r, 4) := 1 / (0.005^2); END;
+              END;
+            END;
+            i := 1;
+            WHILE i >= 1 AND i <= br_d DO
+              i1 := IP(matD(i, 1)); i2 := IP(matD(i, 2)); p_val := matD(i, 4);
+              IF p_val > 0 THEN dev_s := 1 / SQRT(p_val); ELSE dev_s := 0; END;
+              gr_id := IP(matD(i, 8)); IF gr_id < 1 OR gr_id > 98 THEN gr_id := 1; END;
+              RECT_P(0, 0, 319, 211, #FFFFFF, #FFFFFF); RECT_P(0, 0, 319, 32, #22543D, #22543D);
+              TEXTOUT_P("DUZINA " + i + " / " + br_d + " (G" + gr_id + ")", 10, 9, 3, #FFFFFF);
+              TEXTOUT_P("Od -> Do:    " + naziviPt(i1) + " -> " + naziviPt(i2), 16, 46, 4, #000000);
+              TEXTOUT_P("Duzina (m):  " + matD(i, 3), 16, 82, 3, #22543D);
+              TEXTOUT_P("Dev=" + ROUND(dev_s, 5) + "m | P=" + ROUND(p_val, 1) + " | Gr=" + gr_id, 16, 120, 2, #2B6CB0);
+              IF i > 1 THEN CrtajTrakuDugmadi(1); ELSE CrtajTrakuDugmadi(0); END;
+              akc := CekajTouchAkciju();
+              IF akc == 1 AND i > 1 THEN i := i - 1; END;
+              IF akc == 3 THEN i := i + 1; END;
+              IF akc == 4 THEN BREAK; END;
+              IF akc == 2 THEN
+                od := naziviPt(i1); do_pt := naziviPt(i2); val := matD(i, 3);
+                IF chk_ppm == 1 THEN
+                  a_mm := matD(i, 6); b_ppm := matD(i, 7);
+                  ok := INPUT({od, do_pt, val, a_mm, b_ppm, gr_id}, "Duzina " + i + " (PPM)",
+                              {"Od tacke:", "Do tacke:", "Duzina (m):", "a (mm):", "b (ppm):", "Grupa (1..98):"}, {"1", "2", "0.000", "3", "3", "1"});
+                  IF ok == 1 THEN
+                    i1 := PtIndeks(od, naziviPt); i2 := PtIndeks(do_pt, naziviPt);
+                    IF i1 == 0 OR i2 == 0 THEN MSGBOX("Nepoznata tacka!"); ELSE
+                      IF gr_id < 1 OR gr_id > 98 THEN gr_id := 1; END;
+                      matD(i, 1) := i1; matD(i, 2) := i2; matD(i, 3) := val;
+                      matD(i, 5) := 1; matD(i, 6) := a_mm; matD(i, 7) := b_ppm;
+                      matD(i, 4) := RacunajPpmTezinu(a_mm, b_ppm, val); matD(i, 8) := IP(gr_id);
+                    END;
+                  END;
+                ELSE
+                  sig := dev_s; IF sig <= 0 THEN sig := 0.005; END;
+                  ok := INPUT({od, do_pt, val, sig, gr_id}, "Duzina " + i + " (Sigma)",
+                              {"Od tacke:", "Do tacke:", "Duzina (m):", "Sig (m):", "Grupa (1..98):"}, {"1", "2", "0.000", "0.005", "1"});
+                  IF ok == 1 THEN
+                    i1 := PtIndeks(od, naziviPt); i2 := PtIndeks(do_pt, naziviPt);
+                    IF i1 == 0 OR i2 == 0 THEN MSGBOX("Nepoznata tacka!"); ELSE
+                      IF sig <= 0 THEN sig := 0.005; END;
+                      IF gr_id < 1 OR gr_id > 98 THEN gr_id := 1; END;
+                      matD(i, 1) := i1; matD(i, 2) := i2; matD(i, 3) := val;
+                      matD(i, 5) := 0; matD(i, 4) := 1 / (sig^2); matD(i, 8) := IP(gr_id);
+                    END;
+                  END;
+                END;
+              END;
+            END;
+          END;
+        END;
+      END;
+      IF mod_d == 2 AND br_d > 0 THEN
+        matD := ProsiriKoloneMat(matD, br_d, 8, 1);
+        gr_id := 1; sig := 0.005;
+        ok := INPUT({gr_id, sig}, "Grupa duzina (Sigma)", {"Grupa (1..98):", "Nova Sig (m):"}, {"1", "0.005"});
+        IF ok == 1 AND sig > 0 THEN
+          cnt_g := 0;
+          FOR r FROM 1 TO br_d DO
+            IF IP(matD(r, 8)) == IP(gr_id) THEN
+              matD(r, 5) := 0; matD(r, 4) := 1 / (sig^2); cnt_g := cnt_g + 1;
+            END;
+          END;
+          MSGBOX("Azurirano duzina u G" + IP(gr_id) + ": " + cnt_g);
+        END;
+      END;
+      IF mod_d == 3 AND br_d > 0 THEN
+        matD := ProsiriKoloneMat(matD, br_d, 8, 1);
+        gr_id := 1; a_mm := 3; b_ppm := 3;
+        ok := INPUT({gr_id, a_mm, b_ppm}, "Grupa duzina (PPM)", {"Grupa (1..98):", "a (mm):", "b (ppm):"}, {"1", "3", "3"});
+        IF ok == 1 THEN
+          cnt_g := 0;
+          FOR r FROM 1 TO br_d DO
+            IF IP(matD(r, 8)) == IP(gr_id) THEN
+              matD(r, 5) := 1; matD(r, 6) := a_mm; matD(r, 7) := b_ppm;
+              matD(r, 4) := RacunajPpmTezinu(a_mm, b_ppm, matD(r, 3)); cnt_g := cnt_g + 1;
+            END;
+          END;
+          MSGBOX("Azurirano duzina u G" + IP(gr_id) + ": " + cnt_g);
+        END;
+      END;
+    END;
+
+    IF izbor == 3 THEN
+      mod_d := 1;
+      CHOOSE(mod_d, "Pravci (" + br_p + ")",
+             "1) Unos / izmjena pravaca",
+             "2) Zadaj Sig ('') za grupu",
+             "3) Nazad");
+      IF mod_d == 1 THEN
+        INPUT({br_p}, "Pravci", {"Broj mjerenih pravaca:"}, {"0 ako nema"});
+        IF br_p > 0 THEN
+          matP := ProsiriKoloneMat(matP, br_p, 5, 1); sz := SIZE(matP);
+          IF sz(1) <> br_p OR sz(2) <> 5 THEN
+            matP := MAKEMAT(0, br_p, 5); FOR r FROM 1 TO br_p DO matP(r, 1) := 1; matP(r, 2) := 2; matP(r, 4) := 3; matP(r, 5) := 1; END;
+          END;
+          i := 1;
+          WHILE i >= 1 AND i <= br_p DO
+            i1 := IP(matP(i, 1)); i2 := IP(matP(i, 2));
+            gr_id := IP(matP(i, 5)); IF gr_id < 1 OR gr_id > 98 THEN gr_id := 1; END;
+            RECT_P(0, 0, 319, 211, #FFFFFF, #FFFFFF); RECT_P(0, 0, 319, 32, #553C9A, #553C9A);
+            TEXTOUT_P("PRAVAC " + i + " / " + br_p + " (G" + gr_id + ")", 10, 9, 3, #FFFFFF);
+            TEXTOUT_P("Stan -> Viz: " + naziviPt(i1) + " -> " + naziviPt(i2), 16, 52, 4, #000000);
+            TEXTOUT_P("Pravac: " + DegUDMS(matP(i, 3)), 16, 90, 3, #553C9A);
+            TEXTOUT_P("Sig: " + matP(i, 4) + "'' | Gr=" + gr_id, 16, 120, 3, #553C9A);
+            IF i > 1 THEN CrtajTrakuDugmadi(1); ELSE CrtajTrakuDugmadi(0); END;
+            akc := CekajTouchAkciju();
+            IF akc == 1 AND i > 1 THEN i := i - 1; END;
+            IF akc == 3 THEN i := i + 1; END;
+            IF akc == 4 THEN BREAK; END;
+            IF akc == 2 THEN
+              st_pt := naziviPt(i1); vz_pt := naziviPt(i2); val := matP(i, 3); sig := matP(i, 4);
+              ok := INPUT({st_pt, vz_pt, val, sig, gr_id}, "Pravac " + i,
+                          {"Stanica:", "Vizura:", "Pravac (° ' \"):", "Sig (''):", "Grupa (1..98):"}, {"1", "2", "40°30'07\"", "3", "1"});
+              IF ok == 1 THEN
+                i1 := PtIndeks(st_pt, naziviPt); i2 := PtIndeks(vz_pt, naziviPt);
+                IF i1 == 0 OR i2 == 0 THEN MSGBOX("Nepoznata tacka!"); ELSE
+                  IF gr_id < 1 OR gr_id > 98 THEN gr_id := 1; END;
+                  matP(i, 1) := i1; matP(i, 2) := i2; matP(i, 3) := val; matP(i, 4) := sig; matP(i, 5) := IP(gr_id);
+                END;
+              END;
+            END;
+          END;
+        END;
+      END;
+      IF mod_d == 2 AND br_p > 0 THEN
+        matP := ProsiriKoloneMat(matP, br_p, 5, 1);
+        gr_id := 1; sig := 3;
+        ok := INPUT({gr_id, sig}, "Grupa pravaca", {"Grupa (1..98):", "Nova Sig (''):"}, {"1", "3"});
+        IF ok == 1 AND sig > 0 THEN
+          cnt_g := 0;
+          FOR r FROM 1 TO br_p DO
+            IF IP(matP(r, 5)) == IP(gr_id) THEN matP(r, 4) := sig; cnt_g := cnt_g + 1; END;
+          END;
+          MSGBOX("Azurirano pravaca u G" + IP(gr_id) + ": " + cnt_g);
+        END;
+      END;
+    END;
+
+    IF izbor == 4 THEN
+      mod_d := 1;
+      CHOOSE(mod_d, "Uglovi (" + br_u + ")",
+             "1) Unos / izmjena uglova",
+             "2) Zadaj Sig ('') za grupu",
+             "3) Nazad");
+      IF mod_d == 1 THEN
+        INPUT({br_u}, "Uglovi", {"Broj mjerenih uglova:"}, {"0 ako nema"});
+        IF br_u > 0 THEN
+          matU := ProsiriKoloneMat(matU, br_u, 6, 1); sz := SIZE(matU);
+          IF sz(1) <> br_u OR sz(2) <> 6 THEN
+            matU := MAKEMAT(0, br_u, 6); FOR r FROM 1 TO br_u DO matU(r, 1) := 2; matU(r, 2) := 1; matU(r, 3) := 3; matU(r, 5) := 3; matU(r, 6) := 1; END;
+          END;
+          i := 1;
+          WHILE i >= 1 AND i <= br_u DO
+            i1 := IP(matU(i, 1)); i2 := IP(matU(i, 2)); i3 := IP(matU(i, 3));
+            gr_id := IP(matU(i, 6)); IF gr_id < 1 OR gr_id > 98 THEN gr_id := 1; END;
+            RECT_P(0, 0, 319, 211, #FFFFFF, #FFFFFF); RECT_P(0, 0, 319, 32, #9C4221, #9C4221);
+            TEXTOUT_P("UGAO " + i + " / " + br_u + " (G" + gr_id + ")", 10, 9, 3, #FFFFFF);
+            TEXTOUT_P("St-L-D: " + naziviPt(i2) + "-" + naziviPt(i1) + "-" + naziviPt(i3), 16, 52, 4, #000000);
+            TEXTOUT_P("Ugao: " + DegUDMS(matU(i, 4)), 16, 90, 3, #9C4221);
+            TEXTOUT_P("Sig: " + matU(i, 5) + "'' | Gr=" + gr_id, 16, 120, 3, #9C4221);
+            IF i > 1 THEN CrtajTrakuDugmadi(1); ELSE CrtajTrakuDugmadi(0); END;
+            akc := CekajTouchAkciju();
+            IF akc == 1 AND i > 1 THEN i := i - 1; END;
+            IF akc == 3 THEN i := i + 1; END;
+            IF akc == 4 THEN BREAK; END;
+            IF akc == 2 THEN
+              st_pt := naziviPt(i2); l_pt := naziviPt(i1); d_pt := naziviPt(i3); val := matU(i, 4); sig := matU(i, 5);
+              ok := INPUT({st_pt, l_pt, d_pt, val, sig, gr_id}, "Ugao " + i,
+                          {"Stanica:", "Lijevo:", "Desno:", "Ugao (° ' \"):", "Sig (''):", "Grupa (1..98):"}, {"1", "2", "3", "37°40'59\"", "3", "1"});
+              IF ok == 1 THEN
+                i2 := PtIndeks(st_pt, naziviPt); i1 := PtIndeks(l_pt, naziviPt); i3 := PtIndeks(d_pt, naziviPt);
+                IF i1 == 0 OR i2 == 0 OR i3 == 0 THEN MSGBOX("Nepoznata tacka!"); ELSE
+                  IF gr_id < 1 OR gr_id > 98 THEN gr_id := 1; END;
+                  matU(i, 1) := i1; matU(i, 2) := i2; matU(i, 3) := i3;
+                  matU(i, 4) := val; matU(i, 5) := sig; matU(i, 6) := IP(gr_id);
+                END;
+              END;
+            END;
+          END;
+        END;
+      END;
+      IF mod_d == 2 AND br_u > 0 THEN
+        matU := ProsiriKoloneMat(matU, br_u, 6, 1);
+        gr_id := 1; sig := 3;
+        ok := INPUT({gr_id, sig}, "Grupa uglova", {"Grupa (1..98):", "Nova Sig (''):"}, {"1", "3"});
+        IF ok == 1 AND sig > 0 THEN
+          cnt_g := 0;
+          FOR r FROM 1 TO br_u DO
+            IF IP(matU(r, 6)) == IP(gr_id) THEN matU(r, 5) := sig; cnt_g := cnt_g + 1; END;
+          END;
+          MSGBOX("Azurirano uglova u G" + IP(gr_id) + ": " + cnt_g);
+        END;
+      END;
+    END;
+
+    IF izbor == 5 THEN
+      matD := ProsiriKoloneMat(matD, br_d, 8, 1);
+      matP := ProsiriKoloneMat(matP, br_p, 5, 1);
+      matU := ProsiriKoloneMat(matU, br_u, 6, 1);
+      GrafickiPregledUnosa(br_pt, br_d, br_p, br_u, naziviPt, matYX, matD, matP, matU);
+    END;
+    IF izbor == 7 THEN Poslovi.SacuvajPosao(naz_pos, br_pt, br_d, br_p, br_u, naziviPt, matYX, matD, matP, matU, 0); END;
+  END;
+
+  IF izbor <> 6 THEN RETURN 0; END;
+  matD := ProsiriKoloneMat(matD, br_d, 8, 1);
+  matP := ProsiriKoloneMat(matP, br_p, 5, 1);
+  matU := ProsiriKoloneMat(matU, br_u, 6, 1);
+  Poslovi.SacuvajPosao(naz_pos, br_pt, br_d, br_p, br_u, naziviPt, matYX, matD, matP, matU, 1);
+
+  aktD := {}; IF br_d > 0 THEN FOR r FROM 1 TO br_d DO aktD := CONCAT(aktD, {1}); END; END;
+  aktP := {}; IF br_p > 0 THEN FOR r FROM 1 TO br_p DO aktP := CONCAT(aktP, {1}); END; END;
+  aktU := {}; IF br_u > 0 THEN FOR r FROM 1 TO br_u DO aktU := CONCAT(aktU, {1}); END; END;
+  gIzbParovi := {}; gVceAkt2D := 0;
+
+  WHILE 1 DO
+    b_da := 0; IF br_d > 0 THEN FOR r FROM 1 TO br_d DO b_da := b_da + aktD(r); END; END;
+    b_pa := 0; IF br_p > 0 THEN FOR r FROM 1 TO br_p DO b_pa := b_pa + aktP(r); END; END;
+    b_ua := 0; IF br_u > 0 THEN FOR r FROM 1 TO br_u DO b_ua := b_ua + aktU(r); END; END;
+    n_obs := b_da + b_pa + b_ua;
+    IF n_obs < 1 THEN MSGBOX("Nema aktivnih mjerenja!"); RETURN 0; END;
+
+    staniceOrij := {};
+    IF br_p > 0 THEN
+      FOR r FROM 1 TO br_p DO
+        IF aktP(r) == 1 THEN
+          st_idx := IP(matP(r, 1)); ima_st := 0;
+          FOR i FROM 1 TO SIZE(staniceOrij) DO IF staniceOrij(i) == st_idx THEN ima_st := 1; END; END;
+          IF ima_st == 0 THEN staniceOrij := CONCAT(staniceOrij, {st_idx}); END;
+        END;
+      END;
+    END;
+    n_st := SIZE(staniceOrij); orij0 := {}; imaOrij0 := {};
+    IF n_st > 0 THEN
+      FOR i FROM 1 TO n_st DO orij0 := CONCAT(orij0, {0}); imaOrij0 := CONCAT(imaOrij0, {0}); END;
+      FOR r FROM 1 TO br_p DO
+        IF aktP(r) == 1 THEN
+          i1 := IP(matP(r, 1)); i2 := IP(matP(r, 2)); c_st := 0;
+          FOR i FROM 1 TO n_st DO IF staniceOrij(i) == i1 THEN c_st := i; END; END;
+          IF c_st > 0 AND imaOrij0(c_st) == 0 THEN
+            nu1 := DirekcioniRad(matYX(i1, 1), matYX(i1, 2), matYX(i2, 1), matYX(i2, 2));
+            orij0(c_st) := NormalizujRad(nu1 - matP(r, 3) * PI / 180); imaOrij0(c_st) := 1;
+          END;
+        END;
+      END;
+    END;
+
+    zagKolone := {};
+    FOR i FROM 1 TO br_pt DO zagKolone := CONCAT(zagKolone, {"x" + naziviPt(i), "y" + naziviPt(i)}); END;
+    IF n_st > 0 THEN FOR i FROM 1 TO n_st DO zagKolone := CONCAT(zagKolone, {"o_" + naziviPt(IP(staniceOrij(i)))}); END; END;
+
+    u_tot := 2 * br_pt + n_st; matA := MAKEMAT(0, n_obs, u_tot); vecW := MAKEMAT(0, n_obs, 1); diagP := MAKEMAT(0, n_obs, n_obs);
+    mapaTip := {}; mapaRed := {}; mapaGrpKod := {}; imenaObs := {}; tipJed := {}; idx_obs := 0;
+
+    IF br_d > 0 THEN
+      FOR r FROM 1 TO br_d DO
+        IF aktD(r) == 1 THEN
+          idx_obs := idx_obs + 1; i1 := IP(matD(r, 1)); i2 := IP(matD(r, 2));
+          gr_id := IP(matD(r, 8)); IF gr_id < 1 OR gr_id > 98 THEN gr_id := 1; END;
+          y1 := matYX(i1, 1); x1 := matYX(i1, 2); y2 := matYX(i2, 1); x2 := matYX(i2, 2);
+          s_calc := SQRT((x2 - x1)^2 + (y2 - y1)^2); w_d := s_calc - matD(r, 3);
+          p_val := matD(r, 4); IF p_val <= 0 THEN p_val := 1 / (0.005^2); END;
+          matA(idx_obs, 2 * i1 - 1) := -(x2 - x1) / s_calc; matA(idx_obs, 2 * i1) := -(y2 - y1) / s_calc;
+          matA(idx_obs, 2 * i2 - 1) :=  (x2 - x1) / s_calc; matA(idx_obs, 2 * i2) :=  (y2 - y1) / s_calc;
+          vecW(idx_obs, 1) := w_d; diagP(idx_obs, idx_obs) := p_val;
+          mapaTip := CONCAT(mapaTip, {1}); mapaRed := CONCAT(mapaRed, {r}); mapaGrpKod := CONCAT(mapaGrpKod, {100 + gr_id});
+          imenaObs := CONCAT(imenaObs, {"D" + r + "G" + gr_id + ":" + naziviPt(i1) + "-" + naziviPt(i2)}); tipJed := CONCAT(tipJed, {1});
+        END;
+      END;
+    END;
+    IF br_p > 0 THEN
+      FOR r FROM 1 TO br_p DO
+        IF aktP(r) == 1 THEN
+          idx_obs := idx_obs + 1; i1 := IP(matP(r, 1)); i2 := IP(matP(r, 2));
+          gr_id := IP(matP(r, 5)); IF gr_id < 1 OR gr_id > 98 THEN gr_id := 1; END;
+          y1 := matYX(i1, 1); x1 := matYX(i1, 2); y2 := matYX(i2, 1); x2 := matYX(i2, 2);
+          dy12 := y2 - y1; dx12 := x2 - x1; s12_sq := dx12^2 + dy12^2; a12 := -dy12 / s12_sq; b12 := dx12 / s12_sq;
+          matA(idx_obs, 2 * i1 - 1) := -a12; matA(idx_obs, 2 * i1) := -b12;
+          matA(idx_obs, 2 * i2 - 1) :=  a12; matA(idx_obs, 2 * i2) :=  b12;
+          c_st := 0; FOR i FROM 1 TO n_st DO IF staniceOrij(i) == i1 THEN c_st := i; END; END;
+          matA(idx_obs, 2 * br_pt + c_st) := -1;
+          nu1 := DirekcioniRad(y1, x1, y2, x2); w_d := NormalizujRad(nu1 - orij0(c_st) - matP(r, 3) * PI / 180);
+          sig_val := matP(r, 4); IF sig_val <= 0 THEN sig_val := 3; END; sig_rad := sig_val / 206264.806247;
+          vecW(idx_obs, 1) := w_d; diagP(idx_obs, idx_obs) := 1 / (sig_rad^2);
+          mapaTip := CONCAT(mapaTip, {2}); mapaRed := CONCAT(mapaRed, {r}); mapaGrpKod := CONCAT(mapaGrpKod, {200 + gr_id});
+          imenaObs := CONCAT(imenaObs, {"P" + r + "G" + gr_id + ":" + naziviPt(i1) + "-" + naziviPt(i2)}); tipJed := CONCAT(tipJed, {2});
+        END;
+      END;
+    END;
+    IF br_u > 0 THEN
+      FOR r FROM 1 TO br_u DO
+        IF aktU(r) == 1 THEN
+          idx_obs := idx_obs + 1; i1 := IP(matU(r, 1)); i2 := IP(matU(r, 2)); i3 := IP(matU(r, 3));
+          gr_id := IP(matU(r, 6)); IF gr_id < 1 OR gr_id > 98 THEN gr_id := 1; END;
+          y1 := matYX(i1, 1); x1 := matYX(i1, 2); y2 := matYX(i2, 1); x2 := matYX(i2, 2); y3 := matYX(i3, 1); x3 := matYX(i3, 2);
+          dy12 := y1 - y2; dx12 := x1 - x2; s12_sq := dx12^2 + dy12^2; a12 := -dy12 / s12_sq; b12 := dx12 / s12_sq;
+          dy23 := y3 - y2; dx23 := x3 - x2; s23_sq := dx23^2 + dy23^2; a23 := -dy23 / s23_sq; b23 := dx23 / s23_sq;
+          matA(idx_obs, 2 * i1 - 1) := -a12; matA(idx_obs, 2 * i1) := -b12;
+          matA(idx_obs, 2 * i2 - 1) :=  a12 - a23; matA(idx_obs, 2 * i2) :=  b12 - b23;
+          matA(idx_obs, 2 * i3 - 1) :=  a23; matA(idx_obs, 2 * i3) :=  b23;
+          nu1 := DirekcioniRad(y2, x2, y1, x1); nu2 := DirekcioniRad(y2, x2, y3, x3); beta_calc := nu2 - nu1;
+          w_d := NormalizujRad(beta_calc - matU(r, 4) * PI / 180);
+          sig_val := matU(r, 5); IF sig_val <= 0 THEN sig_val := 3; END; sig_rad := sig_val / 206264.806247;
+          vecW(idx_obs, 1) := w_d; diagP(idx_obs, idx_obs) := 1 / (sig_rad^2);
+          mapaTip := CONCAT(mapaTip, {3}); mapaRed := CONCAT(mapaRed, {r}); mapaGrpKod := CONCAT(mapaGrpKod, {300 + gr_id});
+          imenaObs := CONCAT(imenaObs, {"U" + r + "G" + gr_id + ":" + naziviPt(i2) + "(" + naziviPt(i1) + "-" + naziviPt(i3) + ")"}); tipJed := CONCAT(tipJed, {2});
+        END;
+      END;
+    END;
+
+    IF gVceAkt2D == 1 THEN diagP := gVceP2D; END;
+    gImena := imenaObs; gTipJ := tipJed; gTipJDet := mapaGrpKod; gMatD := matD; gAktD := aktD; gOrij0 := orij0;
+    infoM := {br_pt, b_da, b_pa, b_ua, n_st, br_d};
+    rez_iz := RijesiDatum2D(matA, diagP, vecW, infoM, staniceOrij, naziviPt, matYX, zagKolone);
+    IF rez_iz == 0 THEN BREAK; END;
+    IF rez_iz > 0 THEN
+      gVceAkt2D := 0; k_skica := mapaTip(rez_iz); r := mapaRed(rez_iz);
+      IF k_skica == 1 THEN
+        aktD(r) := 0;
+        DodajIzbPar(IP(matD(r, 1)), IP(matD(r, 2)));
+      END;
+      IF k_skica == 2 THEN
+        aktP(r) := 0;
+        DodajIzbPar(IP(matP(r, 1)), IP(matP(r, 2)));
+      END;
+      IF k_skica == 3 THEN
+        aktU(r) := 0;
+        DodajIzbPar(IP(matU(r, 2)), IP(matU(r, 1)));
+        DodajIzbPar(IP(matU(r, 2)), IP(matU(r, 3)));
+      END;
+      MSGBOX("Izbaceno: " + imenaObs(rez_iz) + CHAR(10) + "Par sacuvan za rel. elipse." + CHAR(10) + "Ponavljam...");
+    END;
+  END;
+  gVceAkt2D := 0; RETURN 0;
+END;
+
+SastaviMatN1D(br_niv, matNiv, br_gnss, matGnss)
+BEGIN
+  LOCAL tot, matN, r, k;
+  tot := br_niv + br_gnss; IF tot < 1 THEN RETURN [[0]]; END;
+  matN := MAKEMAT(0, tot, 6); k := 0;
+  IF br_niv > 0 THEN
+    FOR r FROM 1 TO br_niv DO
+      k := k + 1; matN(k, 1) := matNiv(r, 1); matN(k, 2) := matNiv(r, 2); matN(k, 3) := matNiv(r, 3);
+      matN(k, 4) := matNiv(r, 4); matN(k, 5) := matNiv(r, 5); matN(k, 6) := matNiv(r, 6);
+    END;
+  END;
+  IF br_gnss > 0 THEN
+    FOR r FROM 1 TO br_gnss DO
+      k := k + 1; matN(k, 1) := matGnss(r, 1); matN(k, 2) := matGnss(r, 2); matN(k, 3) := matGnss(r, 3);
+      matN(k, 4) := 1; matN(k, 5) := matGnss(r, 4); matN(k, 6) := 99;
+    END;
+  END;
+  RETURN matN;
+END;
+
+RijesiKorak1D(MatA, Pcur, MatO, matN, vecH, prevDd, prevSx, imaPrev)
+BEGIN
+  LOCAL br_n, br_pt, NN, UU, num_f, ff7, Amin;
+  LOCAL c_novi, j, k, i, is_f, NN_red, UU_red;
+  LOCAL QX_red, Dd_red, QX, Delta, VV, r2, d_chk;
+  LOCAL MatG, m_g1, E_mat, D_mat, m_d1, Omega, OM1;
+  LOCAL S0, s0_k, n_grp, grpVpv, grpR, grpCnt, grpSigS;
+  LOCAL AQAT, obsGrp, matObs, matGrp, matRaz, g, kod_i;
+  LOCAL p_i, qvv_i, r_i, v_i, d_km, s_disp, s_obs;
+  LOCAL s0g2, Pnext, sx_cur, dd_cur, ds_cur, max_dd, max_ds;
+
+  br_n := SIZE(MatA); br_pt := br_n(2); br_n := br_n(1);
+  NN := TRN(MatA) * Pcur * MatA; UU := TRN(MatA) * Pcur * MatO;
+  IF gTipDat1D == 1 OR gTipDat1D == 2 THEN
+    num_f := SIZE(gFiks1D); ff7 := br_n - br_pt + num_f;
+    Amin := MAKEMAT(0, br_n, br_pt - num_f); c_novi := 1;
+    FOR j FROM 1 TO br_pt DO
+      is_f := 0; FOR k FROM 1 TO num_f DO IF j == gFiks1D(k) THEN is_f := 1; END; END;
+      IF is_f == 0 THEN FOR i FROM 1 TO br_n DO Amin(i, c_novi) := MatA(i, j); END; c_novi := c_novi + 1; END;
+    END;
+    NN_red := TRN(Amin) * Pcur * Amin; UU_red := TRN(Amin) * Pcur * MatO;
+    QX_red := inv(NN_red); Dd_red := -1 * QX_red * UU_red;
+    QX := MAKEMAT(0, br_pt, br_pt); Delta := MAKEMAT(0, br_pt, 1); c_novi := 1;
+    FOR j FROM 1 TO br_pt DO
+      is_f := 0; FOR k FROM 1 TO num_f DO IF j == gFiks1D(k) THEN is_f := 1; END; END;
+      IF is_f == 0 THEN
+        Delta(j, 1) := Dd_red(c_novi, 1); r2 := 1;
+        FOR i FROM 1 TO br_pt DO
+          d_chk := 0; FOR k FROM 1 TO num_f DO IF i == gFiks1D(k) THEN d_chk := 1; END; END;
+          IF d_chk == 0 THEN QX(i, j) := QX_red(r2, c_novi); r2 := r2 + 1; END;
+        END;
+        c_novi := c_novi + 1;
+      END;
+    END;
+    VV := Amin * Dd_red + MatO;
+  ELSE
+    MatG := MAKEMAT(1, br_pt, 1); ff7 := br_n - br_pt + 1;
+    IF gTipDat1D == 3 THEN
+      m_g1 := inv(NN + MatG * TRN(MatG)); QX := m_g1 * NN * m_g1;
+    ELSE
+      E_mat := MAKEMAT(0, br_pt, br_pt);
+      FOR k FROM 1 TO SIZE(gFiks1D) DO j := gFiks1D(k); IF j >= 1 AND j <= br_pt THEN E_mat(j, j) := 1; END; END;
+      D_mat := E_mat * MatG; m_d1 := inv(NN + D_mat * TRN(D_mat)); QX := m_d1 * NN * m_d1;
+    END;
+    Delta := -1 * QX * UU; VV := MatA * Delta + MatO;
+  END;
+  Omega := TRN(VV) * Pcur * VV; OM1 := REDIM(Omega, 1);
+  IF ff7 > 0 THEN S0 := SQRT(OM1(1) / ff7); ELSE S0 := 0; END;
+  IF S0 > 0 THEN s0_k := S0; ELSE s0_k := 1; END;
+
+  n_grp := SIZE(gGrKod); grpVpv := {}; grpR := {}; grpCnt := {}; grpSigS := {};
+  FOR g FROM 1 TO n_grp DO grpVpv := CONCAT(grpVpv, {0}); grpR := CONCAT(grpR, {0}); grpCnt := CONCAT(grpCnt, {0}); grpSigS := CONCAT(grpSigS, {0}); END;
+  AQAT := MatA * QX * TRN(MatA); obsGrp := {}; matObs := MAKEMAT(0, br_n, 5);
+  FOR i FROM 1 TO br_n DO
+    kod_i := IP(matN(i, 6)); g := 1;
+    FOR k FROM 1 TO n_grp DO IF gGrKod(k) == kod_i THEN g := k; END; END;
+    obsGrp := CONCAT(obsGrp, {g});
+    p_i := Pcur(i, i); qvv_i := (1 / p_i) - AQAT(i, i);
+    IF qvv_i < 1E-12 THEN qvv_i := 1E-12; END;
+    r_i := p_i * qvv_i; v_i := VV(i, 1); s_obs := 1000 / SQRT(p_i);
+    IF kod_i == 99 THEN s_disp := s_obs; ELSE d_km := matN(i, 4); IF d_km <= 0 THEN d_km := 1; END; s_disp := 1000 / SQRT(p_i * d_km); END;
+    matObs(i, 1) := v_i * 1000; matObs(i, 2) := s_obs; matObs(i, 4) := r_i; matObs(i, 5) := ABS(v_i) / SQRT(qvv_i);
+    grpVpv(g) := grpVpv(g) + v_i^2 * p_i; grpR(g) := grpR(g) + r_i;
+    grpCnt(g) := grpCnt(g) + 1; grpSigS(g) := grpSigS(g) + s_disp;
+  END;
+
+  matGrp := MAKEMAT(0, n_grp, 5);
+  FOR g FROM 1 TO n_grp DO
+    IF grpR(g) > 1E-9 THEN s0g2 := grpVpv(g) / grpR(g); ELSE s0g2 := 1; END;
+    IF s0g2 < 0.01 THEN s0g2 := 0.01; END;
+    IF grpCnt(g) > 0 THEN s_disp := grpSigS(g) / grpCnt(g); ELSE s_disp := 0; END;
+    matGrp(g, 1) := grpVpv(g); matGrp(g, 2) := grpR(g); matGrp(g, 3) := s0g2;
+    matGrp(g, 4) := s_disp; matGrp(g, 5) := s_disp * SQRT(s0g2);
+  END;
+  Pnext := Pcur;
+  FOR i FROM 1 TO br_n DO
+    g := obsGrp(i); s0g2 := matGrp(g, 3);
+    Pnext(i, i) := Pcur(i, i) / s0g2; matObs(i, 3) := matObs(i, 2) * SQRT(s0g2);
+  END;
+  matRaz := MAKEMAT(0, br_pt, 5); max_dd := 0; max_ds := 0;
+  FOR k FROM 1 TO br_pt DO
+    sx_cur := s0_k * SQRT(ABS(QX(k, k)));
+    matRaz(k, 1) := vecH(k, 1) + Delta(k, 1); matRaz(k, 2) := Delta(k, 1); matRaz(k, 3) := sx_cur;
+    IF imaPrev == 1 THEN
+      dd_cur := Delta(k, 1) - prevDd(k, 1); ds_cur := sx_cur - prevSx(k, 1);
+      matRaz(k, 4) := dd_cur; matRaz(k, 5) := ds_cur;
+      IF ABS(dd_cur) > max_dd THEN max_dd := ABS(dd_cur); END;
+      IF ABS(ds_cur) > max_ds THEN max_ds := ABS(ds_cur); END;
+    END;
+  END;
+  gVceQX := QX; gVceDd := Delta; gVceVV := VV; gVceObs := matObs;
+  gVceGrp := matGrp; gVceRaz := matRaz; gVcePnext := Pnext;
+  RETURN {S0, ff7, OM1(1), max_dd, max_ds};
+END;
+
+OtvoriVceMatrice1D(iter, zagObs, nazPt, zagGrp)
+BEGIN
+  LOCAL izb_n;
+  EDITMAT(gVceObs, {"VCE 1D Iter " + iter + ": Mjerenja", zagObs, {"v(mm)", "s0(mm)", "s1(mm)", "r", "w"}});
+  EDITMAT(gVceRaz, {"VCE 1D Iter " + iter + ": Visine/Razlike", nazPt, {"H(m)", "d(m)", "sH(m)", "dd", "dsH"}});
+  EDITMAT(gVceGrp, {"VCE 1D Iter " + iter + ": Grupe", zagGrp, {"vTPv", "Sum r", "s0g^2", "Sig0", "Sig1"}});
+  izb_n := 1;
+  CHOOSE(izb_n, "VCE 1D Iteracija " + iter + " - Nova iteracija?", "1) DA - pokreni iteraciju " + (iter + 1), "2) NE - ostani ovdje");
+  IF izb_n == 1 THEN RETURN 1; END;
+  RETURN 0;
+END;
+
+ProcjenaVarijans1D(MatA, P0, MatO, br_pt, br_n, nazPt, vecH, imenaObs, matN)
+BEGIN
+  LOCAL k, r, kod_k, ima_g, n_grp, Pcur, iter;
+  LOCAL prevDd, prevSx, imaPrev, rez, S0, ff7;
+  LOCAL Om, max_dd, max_ds, tr_qx, tab, top_i;
+  LOCAL max_vis, y_pos, r_idx, s_jed, ev, t_ev;
+  LOCAL mx, my, izb_m, next_it, izb_k;
+
+  gGrKod := {}; gGrNaz := {};
+  FOR r FROM 1 TO br_n DO
+    kod_k := IP(matN(r, 6)); ima_g := 0;
+    FOR k FROM 1 TO SIZE(gGrKod) DO IF gGrKod(k) == kod_k THEN ima_g := 1; END; END;
+    IF ima_g == 0 THEN
+      gGrKod := CONCAT(gGrKod, {kod_k});
+      IF kod_k == 99 THEN gGrNaz := CONCAT(gGrNaz, {"GNSS"}); ELSE gGrNaz := CONCAT(gGrNaz, {"Nivelir G" + kod_k}); END;
+    END;
+  END;
+  n_grp := SIZE(gGrKod);
+  Pcur := P0; iter := 0; prevDd := MAKEMAT(0, br_pt, 1); prevSx := MAKEMAT(0, br_pt, 1); imaPrev := 0;
+
+  WHILE 1 DO
+    rez := RijesiKorak1D(MatA, Pcur, MatO, matN, vecH, prevDd, prevSx, imaPrev);
+    S0 := rez(1); ff7 := rez(2); Om := rez(3); max_dd := rez(4); max_ds := rez(5);
+    tr_qx := 0; FOR k FROM 1 TO br_pt DO tr_qx := tr_qx + gVceQX(k, k); END;
+    tab := 1; top_i := 1; max_vis := 7; WHILE GETKEY <> -1 DO END; next_it := 0;
+    WHILE 1 DO
+      RECT_P(0, 0, 319, 239, #FFFFFF, #FFFFFF); RECT_P(0, 0, 319, 24, #1A365D, #1A365D);
+      IF imaPrev == 1 THEN
+        TEXTOUT_P("VCE 1D IT:" + iter + " s0=" + ROUND(S0, 3) + " dd=" + ROUND(max_dd * 1000, 2) + " ds=" + ROUND(max_ds * 1000, 2) + "mm", 4, 6, 1, #FFFFFF);
+      ELSE
+        TEXTOUT_P("VCE 1D IT:" + iter + " | s0=" + ROUND(S0, 3) + " | tr=" + ROUND(tr_qx, 5), 4, 6, 1, #FFFFFF);
+      END;
+      RECT_P(0, 25, 106, 44, #CBD5E0, #EDF2F7); RECT_P(107, 25, 213, 44, #CBD5E0, #EDF2F7); RECT_P(214, 25, 319, 44, #CBD5E0, #EDF2F7);
+      IF tab == 1 THEN RECT_P(0, 25, 106, 44, #1A365D, #2B6CB0); TEXTOUT_P("1) GRUPE", 22, 30, 1, #FFFFFF); ELSE TEXTOUT_P("1) GRUPE", 22, 30, 1, #1A202C); END;
+      IF tab == 2 THEN RECT_P(107, 25, 213, 44, #1A365D, #2B6CB0); TEXTOUT_P("2) MJER.", 130, 30, 1, #FFFFFF); ELSE TEXTOUT_P("2) MJER.", 130, 30, 1, #1A202C); END;
+      IF tab == 3 THEN RECT_P(214, 25, 319, 44, #1A365D, #2B6CB0); TEXTOUT_P("3) TACKE/RZL", 222, 30, 1, #FFFFFF); ELSE TEXTOUT_P("3) TACKE/RZL", 222, 30, 1, #1A202C); END;
+
+      IF tab == 1 THEN
+        RECT_P(0, 45, 319, 60, #E2E8F0, #E2E8F0); TEXTOUT_P("Grupa | vPv | Sum r | s0g^2 | Sig(st->nov)", 6, 48, 1, #1A365D);
+        FOR k FROM 0 TO max_vis - 1 DO
+          r_idx := top_i + k;
+          IF r_idx <= n_grp THEN
+            y_pos := 62 + k * 21;
+            IF gGrKod(r_idx) == 99 THEN s_jed := "mm"; ELSE s_jed := "mm/km^0.5"; END;
+            TEXTOUT_P(gGrNaz(r_idx) + ": s02=" + ROUND(gVceGrp(r_idx, 3), 3) + " (vPv=" + ROUND(gVceGrp(r_idx, 1), 3) + ", r=" + ROUND(gVceGrp(r_idx, 2), 2) + ")", 6, y_pos, 1, #000000);
+            TEXTOUT_P("  Sig: " + ROUND(gVceGrp(r_idx, 4), 2) + " -> " + ROUND(gVceGrp(r_idx, 5), 2) + " " + s_jed, 6, y_pos + 10, 1, #22543D);
+          END;
+        END;
+      END;
+      IF tab == 2 THEN
+        RECT_P(0, 45, 319, 60, #E2E8F0, #E2E8F0); TEXTOUT_P("Mjerenje | s0->s1 (mm) | v (mm) | r", 6, 48, 1, #1A365D);
+        FOR k FROM 0 TO max_vis - 1 DO
+          r_idx := top_i + k;
+          IF r_idx <= br_n THEN
+            y_pos := 62 + k * 21;
+            TEXTOUT_P(imenaObs(r_idx) + " s:" + ROUND(gVceObs(r_idx, 2), 2) + "->" + ROUND(gVceObs(r_idx, 3), 2) + "mm", 6, y_pos, 1, #000000);
+            TEXTOUT_P("  v=" + ROUND(gVceObs(r_idx, 1), 2) + "mm  r=" + ROUND(gVceObs(r_idx, 4), 2), 6, y_pos + 10, 1, #2B6CB0);
+          END;
+        END;
+      END;
+      IF tab == 3 THEN
+        RECT_P(0, 45, 319, 60, #E2E8F0, #E2E8F0); TEXTOUT_P("Reper | H_izr | d(m) | sH | Razlike(dd, dsH)", 4, 48, 1, #1A365D);
+        FOR k FROM 0 TO max_vis - 1 DO
+          r_idx := top_i + k;
+          IF r_idx <= br_pt THEN
+            y_pos := 62 + k * 21;
+            TEXTOUT_P(nazPt(r_idx) + ": H=" + ROUND(gVceRaz(r_idx, 1), 4) + " d=" + ROUND(gVceRaz(r_idx, 2), 4) + " s=" + ROUND(gVceRaz(r_idx, 3), 4), 6, y_pos, 1, #000000);
+            IF imaPrev == 1 THEN
+              TEXTOUT_P("  dd=" + ROUND(gVceRaz(r_idx, 4), 4) + "  dsH=" + ROUND(gVceRaz(r_idx, 5), 4), 6, y_pos + 10, 1, #9B2C2C);
+            ELSE
+              TEXTOUT_P("  Razlike od Iter 1", 6, y_pos + 10, 1, #718096);
+            END;
+          END;
+        END;
+      END;
+
+      RECT_P(0, 212, 319, 239, #222222, #222222);
+      RECT_P(2, 214, 62, 237, #FFFFFF, #4A5568); TEXTOUT_P("^ / v", 14, 220, 2, #FFFFFF);
+      RECT_P(66, 214, 152, 237, #FFFFFF, #2B6CB0); TEXTOUT_P("EDITMAT", 80, 220, 2, #FFFFFF);
+      RECT_P(156, 214, 240, 237, #FFFFFF, #2F855A); TEXTOUT_P("+ITER DA", 164, 220, 2, #FFFFFF);
+      RECT_P(244, 214, 317, 237, #FFFFFF, #C53030); TEXTOUT_P("KRAJ NE", 252, 220, 2, #FFFFFF);
+
+      ev := WAIT(-1);
+      IF TYPE(ev) == 6 THEN
+        t_ev := ev(1);
+        IF t_ev == 0 OR t_ev == 3 THEN
+          mx := ev(2); my := ev(3);
+          IF my >= 25 AND my <= 44 THEN
+            IF mx < 107 THEN tab := 1; ELSE IF mx < 214 THEN tab := 2; ELSE tab := 3; END; END; top_i := 1;
+          END;
+          IF my >= 212 THEN
+            IF mx < 32 AND top_i > 1 THEN top_i := top_i - 1; END;
+            IF mx >= 32 AND mx < 64 THEN
+              IF tab == 1 AND top_i + max_vis - 1 < n_grp THEN top_i := top_i + 1; END;
+              IF tab == 2 AND top_i + max_vis - 1 < br_n THEN top_i := top_i + 1; END;
+              IF tab == 3 AND top_i + max_vis - 1 < br_pt THEN top_i := top_i + 1; END;
+            END;
+            IF mx >= 64 AND mx < 154 THEN
+              izb_m := OtvoriVceMatrice1D(iter, imenaObs, nazPt, gGrNaz);
+              IF izb_m == 1 THEN next_it := 1; BREAK; END;
+            END;
+            IF mx >= 154 AND mx < 242 THEN next_it := 1; BREAK; END;
+            IF mx >= 242 THEN next_it := 0; BREAK; END;
+          END;
+        END;
+      ELSE
+        IF ev == 2 AND top_i > 1 THEN top_i := top_i - 1; END;
+        IF ev == 12 THEN
+          IF tab == 1 AND top_i + max_vis - 1 < n_grp THEN top_i := top_i + 1; END;
+          IF tab == 2 AND top_i + max_vis - 1 < br_n THEN top_i := top_i + 1; END;
+          IF tab == 3 AND top_i + max_vis - 1 < br_pt THEN top_i := top_i + 1; END;
+        END;
+        IF ev == 30 THEN next_it := 1; BREAK; END;
+        IF ev == 4 THEN next_it := 0; BREAK; END;
+      END;
+    END;
+    IF next_it == 0 THEN BREAK; END;
+    FOR k FROM 1 TO br_pt DO prevDd(k, 1) := gVceRaz(k, 2); prevSx(k, 1) := gVceRaz(k, 3); END;
+    imaPrev := 1; Pcur := gVcePnext; iter := iter + 1;
+  END;
+
+  izb_k := 2;
+  CHOOSE(izb_k, "Primijeniti VCE tezine na 1D izravnanje?", "1) DA - primijeni nove tezine (iter " + iter + ")", "2) NE - zadrzi prvobitne");
+  IF izb_k == 1 THEN
+    gVceAkt := 1; IF iter == 0 THEN gVceP := gVcePnext; ELSE gVceP := Pcur; END; RETURN 1;
+  END;
+  RETURN 0;
+END;
+
+Sekvencijalno1D(MatA, MatP, MatO, QX, Delta, VV, OM1, ff7, naziviPt, vecH, imenaObs)
+BEGIN
+  LOCAL sz, br_n, br_pt, mod_s, n2, k, r;
+  LOCAL listaRaw, listaInd, idx_r, dup, txt_l, ok, tip_n;
+  LOCAL od_s, do_s, pt1, pt2, dh_v, d_km, s_mm;
+  LOCAL si_m, p_k, A2, P2, Q2, w2, r2;
+  LOCAL R2, Mmat, dDelta, Dnew, dQx, Qnew, v2;
+  LOCAL dV1, Vnew, N1, u1, N2, u2, om1_tmp;
+  LOCAL om2_tmp, v1Pv1, v2Pv2, vPv, ff_new, s0_st, s0_nv;
+  LOCAL m_st, m_nv, alfa, chi_l, chi_h, g_stat, Q1;
+  LOCAL Qv1, dQv, Qv_new, Qv2, matDd, matH_sp, matV1_sp;
+  LOCAL matV2_sp, matSd, zag2, q_dg, qv_st, qv_nv;
+  LOCAL izb_p, sve;
+
+  sz := SIZE(MatA); br_n := sz(1); br_pt := sz(2);
+  mod_s := 1;
+  CHOOSE(mod_s, "Sekvencijalno 1D izjednacenje",
+         "1) ODUZMI mjerenje (1 ili vise)",
+         "2) DODAJ mjerenje (Nivelir / GNSS)",
+         "3) Nazad");
+  IF mod_s == 0 OR mod_s == 3 THEN RETURN 0; END;
+
+  IF mod_s == 1 THEN
+    txt_l := "";
+    FOR k FROM 1 TO br_n DO
+      txt_l := txt_l + k + ":" + imenaObs(k);
+      IF k < br_n THEN txt_l := txt_l + CHAR(10); END;
+    END;
+    MSGBOX("Aktivna 1D mjerenja:" + CHAR(10) + txt_l);
+    listaRaw := {1};
+    ok := INPUT({listaRaw}, "Oduzmi 1D mjerenja (1.." + br_n + ")",
+                {"Indeksi u {} (npr. {2} ili {1,3}):"},
+                {"Brojevi redova iz prethodne liste"});
+    IF ok == 0 THEN RETURN 0; END;
+    listaRaw := ParsirajListu(listaRaw); listaInd := {};
+    FOR k FROM 1 TO SIZE(listaRaw) DO
+      idx_r := IP(listaRaw(k));
+      IF idx_r >= 1 AND idx_r <= br_n THEN
+        dup := 0;
+        FOR r FROM 1 TO SIZE(listaInd) DO IF listaInd(r) == idx_r THEN dup := 1; END; END;
+        IF dup == 0 THEN listaInd := CONCAT(listaInd, {idx_r}); END;
+      END;
+    END;
+    n2 := SIZE(listaInd);
+    IF n2 < 1 THEN MSGBOX("Nema ispravnih indeksa!"); RETURN 0; END;
+    IF n2 >= br_n THEN MSGBOX("Ne mozes oduzeti sva mjerenja!"); RETURN 0; END;
+
+    A2 := MAKEMAT(0, n2, br_pt); P2 := MAKEMAT(0, n2, n2);
+    Q2 := MAKEMAT(0, n2, n2); w2 := MAKEMAT(0, n2, 1); zag2 := {};
+    FOR k FROM 1 TO n2 DO
+      idx_r := listaInd(k);
+      FOR r FROM 1 TO br_pt DO A2(k, r) := MatA(idx_r, r); END;
+      P2(k, k) := -1 * MatP(idx_r, idx_r);
+      Q2(k, k) := 1 / P2(k, k);
+      w2(k, 1) := MatO(idx_r, 1);
+      zag2 := CONCAT(zag2, {"-" + imenaObs(idx_r)});
+    END;
+    R2 := (-1 * P2) * ((-1 * Q2) - A2 * QX * TRN(A2));
+    IF ABS(DET(R2)) < 1E-10 THEN
+      MSGBOX("Greska: Oduzimanjem ovih mjerenja nastaje defekt mreze!");
+      RETURN 0;
+    END;
+    r2 := A2 * Delta + w2;
+    ff_new := ff7 - n2;
+  END;
+
+  IF mod_s == 2 THEN
+    n2 := 1;
+    ok := INPUT({n2}, "Dodaj 1D mjerenja", {"Broj novih mjerenja (n2):"}, {"1, 2, ..."});
+    IF ok == 0 OR n2 < 1 THEN RETURN 0; END;
+    n2 := IP(n2);
+    A2 := MAKEMAT(0, n2, br_pt); P2 := MAKEMAT(0, n2, n2);
+    Q2 := MAKEMAT(0, n2, n2); w2 := MAKEMAT(0, n2, 1); zag2 := {};
+    FOR k FROM 1 TO n2 DO
+      tip_n := 1;
+      CHOOSE(tip_n, "Novo mjerenje " + k + " / " + n2,
+             "1) Nivelir (D km, s mm/km^0.5)", "2) GNSS (s mm)");
+      IF tip_n == 0 THEN RETURN 0; END;
+      od_s := naziviPt(1); do_s := naziviPt(2); dh_v := 0;
+      IF tip_n == 1 THEN
+        d_km := 1; s_mm := 1;
+        ok := INPUT({od_s, do_s, dh_v, d_km, s_mm}, "Nivelir +" + k,
+                    {"Od:", "Do:", "dH (m) [0=pred-an.]:", "D (km):", "s (mm/km^0.5):"},
+                    {"A", "B", "0.000", "1.0", "1.0"});
+        IF ok == 0 THEN RETURN 0; END;
+        IF d_km <= 0 THEN d_km := 1; END;
+        IF s_mm <= 0 THEN s_mm := 1; END;
+        si_m := s_mm / 1000; p_k := 1 / (si_m^2 * d_km);
+      ELSE
+        s_mm := 5;
+        ok := INPUT({od_s, do_s, dh_v, s_mm}, "GNSS +" + k,
+                    {"Od:", "Do:", "dH (m) [0=pred-an.]:", "s (mm):"},
+                    {"A", "B", "0.000", "5.0"});
+        IF ok == 0 THEN RETURN 0; END;
+        IF s_mm <= 0 THEN s_mm := 5; END;
+        si_m := s_mm / 1000; p_k := 1 / (si_m^2);
+      END;
+      pt1 := PtIndeks(od_s, naziviPt); pt2 := PtIndeks(do_s, naziviPt);
+      IF pt1 == 0 OR pt2 == 0 OR pt1 == pt2 THEN
+        MSGBOX("Neispravne oznake tacaka!"); RETURN 0;
+      END;
+      A2(k, pt1) := -1; A2(k, pt2) := 1;
+      w2(k, 1) := (vecH(pt2, 1) - vecH(pt1, 1)) - dh_v;
+      P2(k, k) := p_k; Q2(k, k) := 1 / p_k;
+      IF tip_n == 1 THEN
+        zag2 := CONCAT(zag2, {"+N" + k + ":" + naziviPt(pt1) + "-" + naziviPt(pt2)});
+      ELSE
+        zag2 := CONCAT(zag2, {"+G" + k + ":" + naziviPt(pt1) + "-" + naziviPt(pt2)});
+      END;
+    END;
+    r2 := A2 * Delta + w2;
+    ff_new := ff7 + n2;
+  END;
+
+  N1 := TRN(MatA) * MatP * MatA; u1 := TRN(MatA) * MatP * MatO;
+  N2 := TRN(A2) * P2 * A2; u2 := TRN(A2) * P2 * w2;
+  Mmat := inv(Q2 + A2 * QX * TRN(A2));
+  dDelta := -1 * QX * TRN(A2) * Mmat * r2;
+  Dnew := Delta + dDelta;
+  v2 := Q2 * Mmat * r2;
+  dV1 := MatA * dDelta;
+  Vnew := VV + dV1;
+  om1_tmp := REDIM(TRN(Vnew) * MatP * Vnew, 1); v1Pv1 := om1_tmp(1);
+  om2_tmp := REDIM(TRN(v2) * P2 * v2, 1); v2Pv2 := om2_tmp(1);
+  vPv := v1Pv1 + v2Pv2;
+  IF vPv < 0 THEN vPv := 0; END;
+  IF ff7 > 0 THEN s0_st := SQRT(OM1 / ff7); ELSE s0_st := 0; END;
+  IF ff_new > 0 THEN s0_nv := SQRT(vPv / ff_new); ELSE s0_nv := 0; END;
+  IF s0_st > 0 THEN m_st := s0_st; ELSE m_st := 1; END;
+  IF s0_nv > 0 THEN m_nv := s0_nv; ELSE m_nv := 1; END;
+
+  alfa := 0.05;
+  IF ff_new > 0 THEN
+    chi_l := CHISQUARE_ICDF(ff_new, alfa / 2);
+    chi_h := CHISQUARE_ICDF(ff_new, 1 - alfa / 2);
+    IF vPv >= chi_l AND vPv <= chi_h THEN g_stat := "PROSAO"; ELSE g_stat := "PADA!"; END;
+  ELSE
+    chi_l := 0; chi_h := 0; g_stat := "f<=0";
+  END;
+
+  dQx := -1 * QX * TRN(A2) * Mmat * A2 * QX;
+  Qnew := QX + dQx;
+  Q1 := MAKEMAT(0, br_n, br_n);
+  FOR k FROM 1 TO br_n DO Q1(k, k) := 1 / MatP(k, k); END;
+  Qv1 := Q1 - MatA * QX * TRN(MatA);
+  dQv := MatA * QX * TRN(A2) * Mmat * A2 * QX * TRN(MatA);
+  Qv_new := Qv1 + dQv;
+  Qv2 := Q2 * Mmat * Q2;
+
+  matDd := MAKEMAT(0, br_pt, 3);
+  matH_sp := MAKEMAT(0, br_pt, 6);
+  matSd := MAKEMAT(0, br_pt, 3);
+  FOR k FROM 1 TO br_pt DO
+    matDd(k, 1) := Delta(k, 1); matDd(k, 2) := dDelta(k, 1); matDd(k, 3) := Dnew(k, 1);
+    matH_sp(k, 1) := vecH(k, 1) + Delta(k, 1);
+    matH_sp(k, 2) := vecH(k, 1) + Dnew(k, 1);
+    matH_sp(k, 3) := dDelta(k, 1) * 1000;
+    q_dg := QX(k, k); IF q_dg < 0 THEN q_dg := 0; END;
+    matH_sp(k, 4) := m_st * SQRT(q_dg) * 1000;
+    matSd(k, 1) := SQRT(q_dg) * 1000;
+    q_dg := Qnew(k, k); IF q_dg < 0 THEN q_dg := 0; END;
+    matH_sp(k, 5) := m_nv * SQRT(q_dg) * 1000;
+    matH_sp(k, 6) := matH_sp(k, 4) - matH_sp(k, 5);
+    matSd(k, 2) := SQRT(q_dg) * 1000;
+    matSd(k, 3) := matSd(k, 1) - matSd(k, 2);
+  END;
+
+  matV1_sp := MAKEMAT(0, br_n, 7);
+  FOR k FROM 1 TO br_n DO
+    matV1_sp(k, 1) := VV(k, 1) * 1000;
+    matV1_sp(k, 2) := dV1(k, 1) * 1000;
+    matV1_sp(k, 3) := Vnew(k, 1) * 1000;
+    qv_st := Qv1(k, k); IF qv_st < 0 THEN qv_st := 0; END;
+    qv_nv := Qv_new(k, k); IF qv_nv < 0 THEN qv_nv := 0; END;
+    matV1_sp(k, 4) := SQRT(qv_st) * 1000;
+    matV1_sp(k, 5) := SQRT(qv_nv) * 1000;
+    matV1_sp(k, 6) := MatP(k, k) * qv_st;
+    matV1_sp(k, 7) := MatP(k, k) * qv_nv;
+  END;
+
+  matV2_sp := MAKEMAT(0, n2, 4);
+  FOR k FROM 1 TO n2 DO
+    matV2_sp(k, 1) := w2(k, 1) * 1000;
+    matV2_sp(k, 2) := r2(k, 1) * 1000;
+    matV2_sp(k, 3) := v2(k, 1) * 1000;
+    q_dg := Qv2(k, k); IF q_dg < 0 THEN q_dg := 0; END;
+    matV2_sp(k, 4) := SQRT(q_dg) * 1000;
+  END;
+
+  izb_p := 1;
+  WHILE izb_p <> 0 AND izb_p <> 10 DO
+    CHOOSE(izb_p, "Sekv. 1D (" + IFTE(mod_s == 1, "-", "+") + n2 + ") s0=" + ROUND(s0_nv, 3),
+           "1) Sazetak + Globalni test",
+           "2) A2, w2, P2 (sa predznakom)",
+           "3) N1, u1, N2, u2",
+           "4) Matrica M",
+           "5) delta', dDelta, delta + Visine",
+           "6) v1', dv1, v1 + v2 (mm)",
+           "7) Qx', dQx, Qx + Poboljsanja",
+           "8) Qv', dQv, Qv, Qv2 (m^2)",
+           "9) Prikazi SVE redom",
+           "10) Nazad");
+    sve := 0; IF izb_p == 9 THEN sve := 1; END;
+    IF izb_p == 1 OR sve == 1 THEN
+      MSGBOX("SEKV. 1D (" + IFTE(mod_s == 1, "ODUZETO ", "DODATO ") + n2 + ")" + CHAR(10) +
+             "f: " + ff7 + " -> " + ff_new + CHAR(10) +
+             "v1TPv1 = " + ROUND(v1Pv1, 3) + CHAR(10) +
+             "v2TPv2 = " + ROUND(v2Pv2, 3) + CHAR(10) +
+             "vTPv   = " + ROUND(vPv, 3) + CHAR(10) +
+             "s0: " + ROUND(s0_st, 3) + " -> " + ROUND(s0_nv, 3) + CHAR(10) +
+             "Globalni (a=0.05): " + ROUND(chi_l, 2) + " < " + g_stat + " < " + ROUND(chi_h, 2));
+    END;
+    IF izb_p == 2 OR sve == 1 THEN
+      EDITMAT(A2, {"A2 (n2 x u)", zag2, naziviPt});
+      EDITMAT(w2, {"w2 (m)", zag2, {"w2"}});
+      EDITMAT(P2, {"P2 (sa predznakom)", zag2, zag2});
+    END;
+    IF izb_p == 3 OR sve == 1 THEN
+      EDITMAT(N1, {"N1 = A1^T*P1*A1", naziviPt, naziviPt});
+      EDITMAT(u1, {"u1 = A1^T*P1*w1", naziviPt, {"u1"}});
+      EDITMAT(N2, {"N2 = A2^T*P2*A2", naziviPt, naziviPt});
+      EDITMAT(u2, {"u2 = A2^T*P2*w2", naziviPt, {"u2"}});
+    END;
+    IF izb_p == 4 OR sve == 1 THEN
+      EDITMAT(Mmat, {"M = (Q2 + A2*Qx'*A2^T)^-1", zag2, zag2});
+    END;
+    IF izb_p == 5 OR sve == 1 THEN
+      EDITMAT(matDd, {"Korekcije delta (m)", naziviPt, {"d'", "dd", "d_novo"}});
+      EDITMAT(matH_sp, {"Visine i mH [m / mm]", naziviPt, {"H_st", "H_nv", "dD(mm)", "mH_st", "mH_nv", "pob."}});
+    END;
+    IF izb_p == 6 OR sve == 1 THEN
+      EDITMAT(matV1_sp, {"v1, sv, r (mm)", imenaObs, {"v'", "dv", "v1", "sv_st", "sv_nv", "r_st", "r_nv"}});
+      EDITMAT(matV2_sp, {"v2 (mm)", zag2, {"w2", "r2", "v2", "sv2"}});
+    END;
+    IF izb_p == 7 OR sve == 1 THEN
+      EDITMAT(QX, {"Qx' (prije)", naziviPt, naziviPt});
+      EDITMAT(dQx, {"dQx = -Qx'*A2^T*M*A2*Qx'", naziviPt, naziviPt});
+      EDITMAT(Qnew, {"Qx = Qx' + dQx", naziviPt, naziviPt});
+      EDITMAT(matSd, {"sqrt(diag Qx) [mm]", naziviPt, {"st(mm)", "nv(mm)", "pob."}});
+    END;
+    IF izb_p == 8 OR sve == 1 THEN
+      EDITMAT(Qv1, {"Qv' (m^2)", imenaObs, imenaObs});
+      EDITMAT(dQv, {"dQv (m^2)", imenaObs, imenaObs});
+      EDITMAT(Qv_new, {"Qv = Qv' + dQv", imenaObs, imenaObs});
+      EDITMAT(Qv2, {"Qv2 = Q2*M*Q2", zag2, zag2});
+    END;
+  END;
+  RETURN 1;
+END;
+
+RijesiDatum1D(MatA, MatP, MatO, br_pt, br_n, naziviPt, vecH, imenaObs, tipJed, matNakt)
+BEGIN
+  LOCAL izborD, ListaFiksnih, num_fixed, k, j, i;
+  LOCAL NN, UU, Amin, c_novi, is_fixed, NN_red;
+  LOCAL UU_red, QX_red, Delta_red, QX, Delta, VV;
+  LOCAL d_chk, r2, MatG, m_g1, E_mat, D_mat;
+  LOCAL N_ext_p, m_d1, ff7, Omega, OM1, VF;
+  LOCAL S0, opisPrisile, matH_izr, m_sh, opcija;
+  LOCAL izb_r, WW_pr, VV_pr, vce_ret;
+
+  NN := TRN(MatA) * MatP * MatA; UU := TRN(MatA) * MatP * MatO;
+  IF TYPE(gVceAkt) == 0 THEN gVceAkt := 0; END;
+  IF gVceAkt == 1 THEN
+    izborD := gTipDat1D; ListaFiksnih := gFiks1D;
+  ELSE
+    CHOOSE(izborD, "Izbor datuma 1D (defekt d=1)",
+           "1) Minimalna prisila (1 reper)", "2) Potpuna prisila (2+ repera)",
+           "3) Slobodna mreza (svi reperi)", "4) Parcijalni trag (odabrani)");
+    IF izborD == 0 THEN RETURN 0; END;
+  END;
+
+  IF izborD == 1 OR izborD == 2 THEN
+    IF gVceAkt == 0 THEN
+      IF izborD == 1 THEN
+        ListaFiksnih := {1}; INPUT(ListaFiksnih, "Minimalna prisila 1D", "Unesi 1 indeks repera u {} (npr. {1}):");
+      ELSE
+        ListaFiksnih := {1, 2}; INPUT(ListaFiksnih, "Potpuna prisila 1D", "Unesi indekse repera u {} (npr. {1,2}):");
+      END;
+      ListaFiksnih := ParsirajListu(ListaFiksnih);
+    END;
+    num_fixed := SIZE(ListaFiksnih);
+    IF num_fixed < 1 THEN MSGBOX("Moras fiksirati bar 1 tacku!"); RETURN 0; END;
+    IF izborD == 1 AND num_fixed <> 1 THEN MSGBOX("Mora biti tacno 1 reper!"); RETURN 0; END;
+    IF num_fixed == 1 THEN opisPrisile := "MINIMALNA PRISILA 1D (1 reper)"; ELSE opisPrisile := "POTPUNA PRISILA 1D (" + num_fixed + ")"; END;
+    gTipDat1D := izborD; gFiks1D := ListaFiksnih; ff7 := br_n - br_pt + num_fixed;
+    Amin := MAKEMAT(0, br_n, br_pt - num_fixed); c_novi := 1;
+    FOR j FROM 1 TO br_pt DO
+      is_fixed := 0; FOR k FROM 1 TO num_fixed DO IF j == ListaFiksnih(k) THEN is_fixed := 1; END; END;
+      IF is_fixed == 0 THEN FOR i FROM 1 TO br_n DO Amin(i, c_novi) := MatA(i, j); END; c_novi := c_novi + 1; END;
+    END;
+    NN_red := TRN(Amin) * MatP * Amin; UU_red := TRN(Amin) * MatP * MatO;
+    QX_red := inv(NN_red); Delta_red := -1 * QX_red * UU_red;
+    QX := MAKEMAT(0, br_pt, br_pt); Delta := MAKEMAT(0, br_pt, 1); c_novi := 1;
+    FOR j FROM 1 TO br_pt DO
+      is_fixed := 0; FOR k FROM 1 TO num_fixed DO IF j == ListaFiksnih(k) THEN is_fixed := 1; END; END;
+      IF is_fixed == 0 THEN
+        Delta(j, 1) := Delta_red(c_novi, 1); r2 := 1;
+        FOR i FROM 1 TO br_pt DO
+          d_chk := 0; FOR k FROM 1 TO num_fixed DO IF i == ListaFiksnih(k) THEN d_chk := 1; END; END;
+          IF d_chk == 0 THEN QX(i, j) := QX_red(r2, c_novi); r2 := r2 + 1; END;
+        END;
+        c_novi := c_novi + 1;
+      END;
+    END;
+    VV := Amin * Delta_red + MatO;
+  END;
+
+  IF izborD == 3 OR izborD == 4 THEN
+    MatG := MAKEMAT(1, br_pt, 1); ff7 := br_n - br_pt + 1;
+    IF izborD == 3 THEN
+      ListaFiksnih := {}; opisPrisile := "SLOBODNA MREZA 1D (d=1)";
+      m_g1 := inv(NN + MatG * TRN(MatG)); QX := m_g1 * NN * m_g1;
+    ELSE
+      opisPrisile := "PARCIJALNI TRAG 1D (d=1)";
+      IF gVceAkt == 0 THEN
+        ListaFiksnih := {1, 2}; INPUT(ListaFiksnih, "Datumske tacke", "Unesi indekse tacaka u {}:");
+        ListaFiksnih := ParsirajListu(ListaFiksnih);
+      END;
+      E_mat := MAKEMAT(0, br_pt, br_pt);
+      FOR k FROM 1 TO SIZE(ListaFiksnih) DO j := ListaFiksnih(k); IF j >= 1 AND j <= br_pt THEN E_mat(j, j) := 1; END; END;
+      D_mat := E_mat * MatG; N_ext_p := NN + D_mat * TRN(D_mat); m_d1 := inv(N_ext_p); QX := m_d1 * NN * m_d1;
+    END;
+    gTipDat1D := izborD; gFiks1D := ListaFiksnih; Delta := -1 * QX * UU; VV := MatA * Delta + MatO;
+  END;
+
+  Omega := TRN(VV) * MatP * VV; OM1 := REDIM(Omega, 1);
+  IF ff7 <= 0 THEN VF := 0; S0 := 0; ELSE VF := OM1(1) / ff7; S0 := SQRT(VF); END;
+  matH_izr := MAKEMAT(0, br_pt, 3);
+  FOR i FROM 1 TO br_pt DO
+    matH_izr(i, 1) := vecH(i, 1) + Delta(i, 1); matH_izr(i, 2) := Delta(i, 1) * 1000;
+    IF S0 > 0 THEN m_sh := S0; ELSE m_sh := 1; END;
+    matH_izr(i, 3) := m_sh * SQRT(ABS(QX(i, i))) * 1000;
+  END;
+  Qx1 := QX; Dd1 := Delta; Vv1 := VV; ss0 := S0; Pp1 := MatP; Ww1 := MatO;
+  ZadS0 := S0; ZadF := ff7; ZadOm := OM1(1);
+
+  opcija := 1;
+  WHILE opcija <> 0 AND opcija <> 7 DO
+    CHOOSE(opcija, "Rezultati 1D (s0=" + ROUND(S0, 3) + ", f=" + ff7 + ")",
+           "1) Globalni i Lokalni test (Pope/Baarda)",
+           "2) Procjena varijans komponenti (VCE)",
+           "3) Izravnate visine i tacnost (mH)",
+           "4) Izvjestaj 1D (UI pregled)",
+           "5) Matrice (A, P, w, Qx, Delta, v)",
+           "6) Sekvencijalno 1D (+/- mjerenje)",
+           "7) Izlaz");
+    IF opcija == 1 THEN
+      izb_r := GlobalniLokalniTest(MatA, MatP, QX, VV, S0, ff7, imenaObs, tipJed);
+      IF izb_r > 0 THEN RETURN izb_r; END;
+    END;
+    IF opcija == 2 THEN
+      vce_ret := ProcjenaVarijans1D(MatA, MatP, MatO, br_pt, br_n, naziviPt, vecH, imenaObs, matNakt);
+      IF vce_ret == 1 THEN RETURN -1; END;
+    END;
+    IF opcija == 3 THEN EDITMAT(matH_izr, {"Visine i tacnost [m / mm]", naziviPt, {"H_izr (m)", "dH (mm)", "mH (mm)"}}); END;
+    IF opcija == 4 THEN Izvjestaj1D_UI(opisPrisile, br_n, br_pt, ff7, OM1(1), S0, matH_izr, naziviPt, imenaObs, VV); END;
+    IF opcija == 5 THEN
+      WW_pr := MatO * 1000; VV_pr := VV * 1000;
+      EDITMAT(MatA, {"Matrica A (1D)", imenaObs, naziviPt}); EDITMAT(MatP, {"Matrica tezina P", imenaObs, imenaObs});
+      EDITMAT(WW_pr, {"w (mm)", imenaObs, {"w (mm)"}}); EDITMAT(QX, {"Qx - kofaktorska", naziviPt, naziviPt});
+      EDITMAT(VV_pr, {"v (mm)", imenaObs, {"v (mm)"}});
+    END;
+    IF opcija == 6 THEN
+      Sekvencijalno1D(MatA, MatP, MatO, QX, Delta, VV, OM1(1), ff7, naziviPt, vecH, imenaObs);
+    END;
+  END;
+  RETURN 0;
+END;
+
+EXPORT Mreza1D_Nivelman()
+BEGIN
+  LOCAL br_pt, br_niv, br_gnss, br_n, i, r;
+  LOCAL naziviPt, vecH, matNiv, matGnss, matN, matNakt;
+  LOCAL akc, ok, ozn, hh, od_s, do_s, dh_v;
+  LOCAL d_km, si_mm, gr_id, i1, i2, aktN, b_na;
+  LOCAL idx, matA, diagP, vecW, imenaObs, tipJed;
+  LOCAL mapaR, si_m, rez_iz, izbor, sz, mod_pos;
+  LOCAL naz_pos, tmp_br, kod_g;
+
+  mod_pos := 1;
+  IF Poslovi.BrojPoslova1D() > 0 THEN
+    CHOOSE(mod_pos, "Baza poslova 1D (" + Poslovi.BrojPoslova1D() + " sacuvano)",
+           "1) Kreiraj novi 1D posao", "2) Ucitaj 1D posao", "3) Obrisi 1D posao", "4) Izlaz");
+    IF mod_pos == 0 OR mod_pos == 4 THEN RETURN 0; END;
+    IF mod_pos == 3 THEN Poslovi.ObrisiPosao1D(); mod_pos := 1; END;
+  END;
+  IF mod_pos == 2 THEN
+    tmp_br := Poslovi.OdaberiPosao1D(); IF SIZE(tmp_br) == 0 THEN RETURN 0; END;
+    naz_pos := tmp_br(1); naziviPt := tmp_br(3); vecH := tmp_br(4); matN := tmp_br(5);
+    tmp_br := tmp_br(2); br_pt := IP(tmp_br(1)); br_n := IP(tmp_br(2));
+    br_niv := 0; br_gnss := 0;
+    IF br_n > 0 THEN FOR r FROM 1 TO br_n DO IF IP(matN(r, 6)) == 99 THEN br_gnss := br_gnss + 1; ELSE br_niv := br_niv + 1; END; END; END;
+    IF br_niv > 0 THEN matNiv := MAKEMAT(0, br_niv, 6); ELSE matNiv := [[0]]; END;
+    IF br_gnss > 0 THEN matGnss := MAKEMAT(0, br_gnss, 4); ELSE matGnss := [[0]]; END;
+    i1 := 0; i2 := 0;
+    IF br_n > 0 THEN
+      FOR r FROM 1 TO br_n DO
+        IF IP(matN(r, 6)) == 99 THEN
+          i2 := i2 + 1; matGnss(i2, 1) := matN(r, 1); matGnss(i2, 2) := matN(r, 2); matGnss(i2, 3) := matN(r, 3); matGnss(i2, 4) := matN(r, 5);
+        ELSE
+          i1 := i1 + 1; matNiv(i1, 1) := matN(r, 1); matNiv(i1, 2) := matN(r, 2); matNiv(i1, 3) := matN(r, 3);
+          matNiv(i1, 4) := matN(r, 4); matNiv(i1, 5) := matN(r, 5); matNiv(i1, 6) := matN(r, 6);
+        END;
+      END;
+    END;
+  ELSE
+    naz_pos := "Posao1D_" + (Poslovi.BrojPoslova1D() + 1);
+    INPUT({naz_pos}, "Novi 1D posao", {"Naziv posla:"}, {"Npr. VCE_1D"});
+    br_pt := 7; INPUT({br_pt}, "1D Mreza (Nivelir + GNSS)", {"Broj tacaka / repera:"}, {"Npr. 7"});
+    IF br_pt < 2 THEN RETURN 0; END;
+    naziviPt := {}; FOR i FROM 1 TO br_pt DO naziviPt := CONCAT(naziviPt, {CHAR(64 + i)}); END;
+    vecH := MAKEMAT(0, br_pt, 1); matNiv := [[0]]; matGnss := [[0]]; matN := [[0]];
+    br_niv := 0; br_gnss := 0; br_n := 0;
+  END;
+
+  izbor := 1;
+  WHILE izbor <> 0 AND izbor <> 4 AND izbor <> 6 DO
+    CHOOSE(izbor, "1D Mreza (" + naz_pos + ")",
+           "1) Tacke i visine (" + br_pt + ")", "2) Mjerenja nivelir (" + br_niv + ")",
+           "3) Mjerenja GNSS (" + br_gnss + ")", "4) Izravnanje 1D + VCE + Testovi",
+           "5) Spasi u program Poslovi", "6) Izlaz");
+    IF izbor == 1 THEN
+      i := 1;
+      WHILE i >= 1 AND i <= br_pt DO
+        RECT_P(0, 0, 319, 211, #FFFFFF, #FFFFFF); RECT_P(0, 0, 319, 32, #1A365D, #1A365D);
+        TEXTOUT_P("TACKA " + i + " OD " + br_pt, 10, 9, 3, #FFFFFF);
+        TEXTOUT_P("Oznaka: " + naziviPt(i), 16, 55, 4, #000000);
+        TEXTOUT_P("Visina H: " + vecH(i, 1) + " m", 16, 95, 3, #1A365D);
+        IF i > 1 THEN CrtajTrakuDugmadi(1); ELSE CrtajTrakuDugmadi(0); END;
+        akc := CekajTouchAkciju();
+        IF akc == 1 AND i > 1 THEN i := i - 1; END;
+        IF akc == 3 THEN i := i + 1; END;
+        IF akc == 4 THEN BREAK; END;
+        IF akc == 2 THEN
+          ozn := naziviPt(i); hh := vecH(i, 1);
+          ok := INPUT({ozn, hh}, "Tacka " + i, {"Oznaka:", "Visina H (m):"}, {"A", "500.000"});
+          IF ok == 1 THEN naziviPt(i) := ozn; vecH(i, 1) := hh; END;
+        END;
+      END;
+    END;
+    IF izbor == 2 THEN
+      ok := INPUT({br_niv}, "Mjerenja nivelir", {"Broj nivelmanskih vlakova:"}, {"0 ako nema"});
+      IF ok == 1 AND br_niv > 0 THEN
+        sz := SIZE(matNiv);
+        IF sz(1) <> br_niv OR sz(2) <> 6 THEN
+          matNiv := MAKEMAT(0, br_niv, 6);
+          FOR r FROM 1 TO br_niv DO matNiv(r, 1) := 1; matNiv(r, 2) := 2; matNiv(r, 4) := 1; matNiv(r, 5) := 1; matNiv(r, 6) := 1; END;
+        END;
+        i := 1;
+        WHILE i >= 1 AND i <= br_niv DO
+          i1 := IP(matNiv(i, 1)); i2 := IP(matNiv(i, 2));
+          RECT_P(0, 0, 319, 211, #FFFFFF, #FFFFFF); RECT_P(0, 0, 319, 32, #22543D, #22543D);
+          TEXTOUT_P("NIVELIR " + i + " / " + br_niv + " (G" + IP(matNiv(i, 6)) + ")", 10, 9, 3, #FFFFFF);
+          TEXTOUT_P("Od -> Do: " + naziviPt(i1) + " -> " + naziviPt(i2), 16, 48, 4, #000000);
+          TEXTOUT_P("dH (m):   " + matNiv(i, 3), 16, 86, 3, #22543D);
+          TEXTOUT_P("D=" + matNiv(i, 4) + "km | s=" + matNiv(i, 5) + "mm/km^0.5 | Gr=" + IP(matNiv(i, 6)), 16, 120, 2, #2B6CB0);
+          IF i > 1 THEN CrtajTrakuDugmadi(1); ELSE CrtajTrakuDugmadi(0); END;
+          akc := CekajTouchAkciju();
+          IF akc == 1 AND i > 1 THEN i := i - 1; END;
+          IF akc == 3 THEN i := i + 1; END;
+          IF akc == 4 THEN BREAK; END;
+          IF akc == 2 THEN
+            od_s := naziviPt(i1); do_s := naziviPt(i2); dh_v := matNiv(i, 3);
+            d_km := matNiv(i, 4); si_mm := matNiv(i, 5); gr_id := IP(matNiv(i, 6));
+            ok := INPUT({od_s, do_s, dh_v, d_km, si_mm, gr_id}, "Nivelir " + i,
+                        {"Od:", "Do:", "dH (m):", "D (km):", "s (mm/km^0.5):", "Grupa (1,2..):"}, {"A", "B", "0.000", "1.0", "1.0", "1"});
+            IF ok == 1 THEN
+              i1 := PtIndeks(od_s, naziviPt); i2 := PtIndeks(do_s, naziviPt);
+              IF i1 == 0 OR i2 == 0 THEN MSGBOX("Nepoznata tacka!"); ELSE
+                IF d_km <= 0 THEN d_km := 1; END; IF si_mm <= 0 THEN si_mm := 1; END;
+                IF gr_id < 1 OR gr_id >= 99 THEN gr_id := 1; END;
+                matNiv(i, 1) := i1; matNiv(i, 2) := i2; matNiv(i, 3) := dh_v;
+                matNiv(i, 4) := d_km; matNiv(i, 5) := si_mm; matNiv(i, 6) := IP(gr_id);
+              END;
+            END;
+          END;
+        END;
+      END;
+    END;
+    IF izbor == 3 THEN
+      ok := INPUT({br_gnss}, "Mjerenja GNSS", {"Broj GNSS visinskih razlika:"}, {"0 ako nema"});
+      IF ok == 1 AND br_gnss > 0 THEN
+        sz := SIZE(matGnss);
+        IF sz(1) <> br_gnss OR sz(2) <> 4 THEN
+          matGnss := MAKEMAT(0, br_gnss, 4); FOR r FROM 1 TO br_gnss DO matGnss(r, 1) := 1; matGnss(r, 2) := 2; matGnss(r, 4) := 5; END;
+        END;
+        i := 1;
+        WHILE i >= 1 AND i <= br_gnss DO
+          i1 := IP(matGnss(i, 1)); i2 := IP(matGnss(i, 2));
+          RECT_P(0, 0, 319, 211, #FFFFFF, #FFFFFF); RECT_P(0, 0, 319, 32, #553C9A, #553C9A);
+          TEXTOUT_P("GNSS " + i + " / " + br_gnss, 10, 9, 3, #FFFFFF);
+          TEXTOUT_P("Od -> Do: " + naziviPt(i1) + " -> " + naziviPt(i2), 16, 48, 4, #000000);
+          TEXTOUT_P("dH (m):   " + matGnss(i, 3), 16, 86, 3, #553C9A);
+          TEXTOUT_P("s = " + matGnss(i, 4) + " mm", 16, 120, 3, #2B6CB0);
+          IF i > 1 THEN CrtajTrakuDugmadi(1); ELSE CrtajTrakuDugmadi(0); END;
+          akc := CekajTouchAkciju();
+          IF akc == 1 AND i > 1 THEN i := i - 1; END;
+          IF akc == 3 THEN i := i + 1; END;
+          IF akc == 4 THEN BREAK; END;
+          IF akc == 2 THEN
+            od_s := naziviPt(i1); do_s := naziviPt(i2); dh_v := matGnss(i, 3); si_mm := matGnss(i, 4);
+            ok := INPUT({od_s, do_s, dh_v, si_mm}, "GNSS " + i, {"Od:", "Do:", "dH (m):", "s (mm):"}, {"D", "F", "0.000", "5.0"});
+            IF ok == 1 THEN
+              i1 := PtIndeks(od_s, naziviPt); i2 := PtIndeks(do_s, naziviPt);
+              IF i1 == 0 OR i2 == 0 THEN MSGBOX("Nepoznata tacka!"); ELSE
+                IF si_mm <= 0 THEN si_mm := 5; END;
+                matGnss(i, 1) := i1; matGnss(i, 2) := i2; matGnss(i, 3) := dh_v; matGnss(i, 4) := si_mm;
+              END;
+            END;
+          END;
+        END;
+      END;
+    END;
+    IF izbor == 5 THEN
+      br_n := br_niv + br_gnss; matN := SastaviMatN1D(br_niv, matNiv, br_gnss, matGnss);
+      Poslovi.SacuvajPosao1D(naz_pos, br_pt, br_n, naziviPt, vecH, matN, 0);
+    END;
+  END;
+
+  br_n := br_niv + br_gnss;
+  IF izbor <> 4 OR br_n < 1 THEN RETURN 0; END;
+  matN := SastaviMatN1D(br_niv, matNiv, br_gnss, matGnss);
+  Poslovi.SacuvajPosao1D(naz_pos, br_pt, br_n, naziviPt, vecH, matN, 1);
+
+  aktN := {}; FOR r FROM 1 TO br_n DO aktN := CONCAT(aktN, {1}); END;
+  gVceAkt := 0;
+  WHILE 1 DO
+    b_na := 0; FOR r FROM 1 TO br_n DO b_na := b_na + aktN(r); END;
+    IF b_na < 1 THEN MSGBOX("Nema aktivnih mjerenja!"); RETURN 0; END;
+    matA := MAKEMAT(0, b_na, br_pt); diagP := MAKEMAT(0, b_na, b_na); vecW := MAKEMAT(0, b_na, 1);
+    matNakt := MAKEMAT(0, b_na, 6); imenaObs := {}; tipJed := {}; mapaR := {}; idx := 0;
+    FOR r FROM 1 TO br_n DO
+      IF aktN(r) == 1 THEN
+        idx := idx + 1; i1 := IP(matN(r, 1)); i2 := IP(matN(r, 2)); kod_g := IP(matN(r, 6));
+        matA(idx, i1) := -1; matA(idx, i2) := 1; vecW(idx, 1) := (vecH(i2, 1) - vecH(i1, 1)) - matN(r, 3);
+        si_m := matN(r, 5) / 1000;
+        IF kod_g == 99 THEN
+          diagP(idx, idx) := 1 / (si_m^2); imenaObs := CONCAT(imenaObs, {"GN" + r + ":" + naziviPt(i1) + "-" + naziviPt(i2)});
+        ELSE
+          diagP(idx, idx) := 1 / (si_m^2 * matN(r, 4)); imenaObs := CONCAT(imenaObs, {"G" + kod_g + ":" + naziviPt(i1) + "-" + naziviPt(i2)});
+        END;
+        FOR i FROM 1 TO 6 DO matNakt(idx, i) := matN(r, i); END;
+        tipJed := CONCAT(tipJed, {1}); mapaR := CONCAT(mapaR, {r});
+      END;
+    END;
+    IF gVceAkt == 1 THEN diagP := gVceP; END;
+    rez_iz := RijesiDatum1D(matA, diagP, vecW, br_pt, b_na, naziviPt, vecH, imenaObs, tipJed, matNakt);
+    IF rez_iz == 0 THEN BREAK; END;
+    IF rez_iz > 0 THEN
+      gVceAkt := 0; aktN(mapaR(rez_iz)) := 0;
+      MSGBOX("Izbaceno: " + imenaObs(rez_iz) + CHAR(10) + "Ponavljam...");
+    END;
+  END;
+  gVceAkt := 0; RETURN 0;
+END;
+
+EXPORT GlavniMeni()
+BEGIN
+  LOCAL izbor;
+  izbor := 1;
+  WHILE izbor <> 0 AND izbor <> 3 DO
+    CHOOSE(izbor, "Geodetsko Izravnanje G1",
+           "1) 2D Mreza (Duzine, Pravci, Uglovi, VCE)",
+           "2) 1D Mreza (Nivelir, GNSS, VCE)",
+           "3) Izlaz");
+    IF izbor == 1 THEN Mreza2D_Komplet(); END;
+    IF izbor == 2 THEN Mreza1D_Nivelman(); END;
+  END;
+  RETURN 0;
+END;
